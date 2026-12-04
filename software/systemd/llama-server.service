@@ -1,12 +1,11 @@
+# Template. Don't copy this by hand: software/scripts/install_services.sh fills in the user, paths and model.
 [Unit]
-Description=llama.cpp server for Field Terminal (model stays loaded in RAM)
-After=network-online.target
+Description=llama.cpp server for lifegpt (model stays loaded in RAM)
 
 [Service]
-User=pi
-# EDIT: set the model you picked with bench_llm.sh (1B-class Q4_K_M recommended on a 4 GB Pi 4)
-Environment=MODEL=/home/pi/models/CHANGE-ME.gguf
-ExecStart=/home/pi/llama.cpp/build/bin/llama-server -m ${MODEL} --host 127.0.0.1 --port 8080 -t 4 -c 2048 --no-webui
+User=@USER@
+# -np 1: one request at a time, so a new question never shares the 4 cores with an abandoned answer
+ExecStart=@HOME@/llama.cpp/build/bin/llama-server -m @MODEL@ --host 127.0.0.1 --port 8080 -t 4 -c 2048 -np 1 --no-webui
 Restart=always
 RestartSec=5
 

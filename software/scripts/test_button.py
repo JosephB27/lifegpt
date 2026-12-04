@@ -6,7 +6,7 @@ import signal
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from field_terminal.hardware_io import TapHoldButton
+from lifegpt.hardware_io import TapHoldButton
 
 TapHoldButton(17, on_press=lambda: print("PRESS"), on_tap=lambda: print("  -> TAP (next)"),
               on_hold_end=lambda: print("  -> HOLD released (ask)"))

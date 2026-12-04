@@ -1,10 +1,12 @@
 """
 Speech-to-text (whisper.cpp), library search (Field Archive), and the answer model (llama.cpp server).
 """
+import http.client
 import json
-import os
 import re
+import socket
 import subprocess
+from urllib.parse import urlsplit
 
 import requests
 
@@ -46,6 +48,7 @@ class AnswerModel:
 
     def __init__(self, url="http://127.0.0.1:8080", max_tokens=160, temperature=0.2):
         self.url, self.max_tokens, self.temperature = url.rstrip("/"), max_tokens, temperature
+        self._sock = None
 
     def available(self):
         try:
@@ -73,14 +76,39 @@ class AnswerModel:
             "stream": True,
             "cache_prompt": True,
         }
-        with requests.post(self.url + "/v1/chat/completions", json=body, stream=True, timeout=300) as r:
-            r.raise_for_status()
-            for line in r.iter_lines(decode_unicode=True):
-                if not line or not line.startswith("data:"):
+        # http.client rather than requests: cancel() needs the socket, and llama-server may send nothing
+        # at all (not even headers) while it reads the prompt, which is most of the wait on a Pi.
+        u = urlsplit(self.url)
+        conn = http.client.HTTPConnection(u.hostname, u.port or 80, timeout=300)
+        try:
+            conn.connect()
+            self._sock = conn.sock            # our own handle: conn drops its one as soon as the headers arrive
+            conn.request("POST", u.path + "/v1/chat/completions", json.dumps(body),
+                         {"Content-Type": "application/json"})
+            r = conn.getresponse()
+            if r.status != 200:
+                raise RuntimeError(f"llama-server said {r.status}: {r.read(200).decode(errors='replace')}")
+            for raw in r:
+                line = raw.decode("utf-8", errors="replace").strip()
+                if not line.startswith("data:"):
                     continue
                 data = line[5:].strip()
                 if data == "[DONE]":
-                    break
+                    return
                 delta = json.loads(data)["choices"][0].get("delta", {}).get("content")
                 if delta:
                     yield delta
+            # http.client reports a connection that drops mid-stream as a normal end
+            raise ConnectionError("llama-server stopped before the end of the answer")
+        finally:
+            conn.close()
+
+    def cancel(self):
+        """Drop the answer being generated, from any thread. The stream() in progress ends with an error
+        and llama-server stops working on it, which frees the CPU for the next question."""
+        sock = self._sock
+        if sock:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)   # close() alone would not wake a thread blocked in recv
+            except OSError:                       # already finished and closed
+                pass

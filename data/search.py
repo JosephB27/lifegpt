@@ -5,25 +5,41 @@ Hybrid search over field_archive.db (keyword FTS5 + vector), Pi-friendly.
   python3 search.py "how do I purify creek water"
   python3 search.py --near 49.28,-123.12 --cat hospital
 
+  python3 search.py --fetch-model     # once, online: download the query-embedding model next to the db
+
 Needs: numpy, fastembed (ONNX Runtime works on Raspberry Pi OS 64-bit).
 """
-import argparse, json, math, os, re, sqlite3, time
+import argparse, json, math, os, re, sqlite3, sys, time
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"  # same as build_field_archive.py
+
+
+def load_embed_model(folder, name, offline=True):
+    """The query-embedding model lives in <folder>/embed_model. offline=True never touches the network."""
+    from fastembed import TextEmbedding
+    return TextEmbedding(name, cache_dir=os.path.join(folder, "embed_model"), local_files_only=offline)
 
 
 class FieldArchive:
     def __init__(self, folder=HERE):
-        self.con = sqlite3.connect(os.path.join(folder, "field_archive.db"), check_same_thread=False)
+        db = os.path.join(folder, "field_archive.db")
+        if not os.path.exists(db):  # sqlite would silently create an empty file here
+            raise FileNotFoundError(f"field_archive.db not found in {os.path.abspath(folder)} "
+                                    "(gunzip -c field_archive.db.gz > field_archive.db)")
+        self.con = sqlite3.connect(db, check_same_thread=False)
         self.meta = dict(self.con.execute("SELECT key, value FROM meta"))
         self.vecs = None
         ef = self.meta.get("embed_file")
         if ef and os.path.exists(os.path.join(folder, ef)):
-            # float16 on disk, memory-mapped; ~68 MB for the core profile
-            self.vecs = np.load(os.path.join(folder, ef), mmap_mode="r")
-            from fastembed import TextEmbedding
-            self.model = TextEmbedding(self.meta["embed_model"])
+            try:
+                self.model = load_embed_model(folder, self.meta["embed_model"])
+                # float16 on disk, memory-mapped; ~68 MB for the core profile
+                self.vecs = np.load(os.path.join(folder, ef), mmap_mode="r")
+            except Exception as e:  # no model on disk yet, or fastembed missing: keyword search still works
+                print(f"search: vectors off, keyword only. Run search.py --fetch-model once online. ({e})",
+                      file=sys.stderr)
 
     def _fts(self, q, k):
         terms = [t for t in re.findall(r"[a-z0-9]+", q.lower()) if len(t) > 2]
@@ -40,8 +56,10 @@ class FieldArchive:
             return []
         qv = np.array(list(self.model.embed([self.meta["query_prefix"] + q]))[0], dtype=np.float32)
         qv /= np.linalg.norm(qv) + 1e-9
-        scores = self.vecs @ qv.astype(np.float16)
-        top = np.argpartition(-scores, k)[:k]
+        scores = np.empty(len(self.vecs), dtype=np.float32)
+        for i in range(0, len(scores), 8192):  # numpy has no fast float16 matmul: cast 12 MB at a time instead
+            scores[i:i + 8192] = self.vecs[i:i + 8192].astype(np.float32) @ qv
+        top = np.argpartition(-scores, k)[:k] if k < len(scores) else np.arange(len(scores))
         top = top[np.argsort(-scores[top])]
         return [int(i) + 1 for i in top]  # chunk ids start at 1
 
@@ -94,7 +112,14 @@ if __name__ == "__main__":
     ap.add_argument("query", nargs="?")
     ap.add_argument("--near")
     ap.add_argument("--cat")
+    ap.add_argument("--fetch-model", action="store_true", help="download the query-embedding model (needs internet)")
     a = ap.parse_args()
+    if a.fetch_model:
+        load_embed_model(HERE, EMBED_MODEL, offline=False)
+        print(f"embedding model saved in {os.path.join(os.path.abspath(HERE), 'embed_model')}")
+        sys.exit(0)
+    if not (a.query or a.near):
+        ap.error("give a query, --near LAT,LON or --fetch-model")
     fa = FieldArchive()
     if a.near:
         lat, lon = map(float, a.near.split(","))

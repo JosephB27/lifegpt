@@ -1,4 +1,4 @@
-# Wiring: Field Terminal v1
+# Wiring: lifegpt v1
 
 All Dupont, no soldering. Pin numbers: **physical** (1–40) and **BCM** (GPIOxx).
 

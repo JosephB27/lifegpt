@@ -1,6 +1,6 @@
 """
 Hardware I/O: the single push-to-talk button, the USB mic, and the display backend.
-Every class has a simulator twin so the whole app runs on a laptop (python -m field_terminal --sim).
+Every class has a simulator twin so the whole app runs on a laptop (python -m lifegpt --sim).
 """
 import os
 import queue
@@ -16,8 +16,8 @@ import numpy as np
 class TapHoldButton:
     """DIYables module: built-in pull-down, OUT goes HIGH when pressed. Power it from 3.3 V ONLY.
 
-    Calls on_hold_start() as soon as the press passes `tap_s` (recording starts immediately on press,
-    so no audio is lost), on_hold_end() on release after a hold, on_tap() on a short press.
+    Calls on_press() the moment the button goes down (recording starts there, so no audio is lost),
+    then on release either on_tap() (held < `tap_s`) or on_hold_end().
     """
 
     def __init__(self, pin, tap_s=0.4, on_press=None, on_tap=None, on_hold_end=None, bounce_s=0.03):
@@ -54,7 +54,10 @@ class SimButton:
         holding = False
         print("[sim] Enter = press/release (hold to talk), 't' + Enter = tap, Ctrl+C = quit")
         while True:
-            s = input().strip().lower()
+            try:
+                s = input().strip().lower()
+            except EOFError:                      # stdin closed (piped input, tests)
+                return
             if s == "t":
                 self.on_press and self.on_press()
                 self.on_tap and self.on_tap()
@@ -68,43 +71,63 @@ class SimButton:
 
 # ---------------------------------------------------------------- mic
 class Recorder:
-    """Records 16 kHz mono S16 from the Kinobo mic with arecord (ALSA). Reports live levels for the UI."""
+    """Records 16 kHz mono S16 from the Kinobo mic with arecord (ALSA). Reports live levels for the UI.
 
-    def __init__(self, device="plughw:1,0", rate=16000, path="/tmp/ft_question.wav"):
-        self.device, self.rate, self.path = device, rate, path
+    After stop(), `error` is None or one line saying why arecord gave up (wrong device, mic unplugged).
+    """
+
+    def __init__(self, device="plughw:1,0", rate=16000, path="/tmp/lifegpt_question.wav", tail_s=0.15):
+        self.device, self.rate, self.path, self.tail_s = device, rate, path, tail_s
         self.proc = None
+        self.error = None
         self.levels = []
         self._chunks = []
         self._reader = None
 
     def start(self):
-        self.levels, self._chunks = [], []
-        self.proc = subprocess.Popen(
-            ["arecord", "-q", "-D", self.device, "-f", "S16_LE", "-r", str(self.rate), "-c", "1", "-t", "raw"],
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        self._reader = threading.Thread(target=self._read, daemon=True)
+        self.levels, self._chunks, self.error = [], [], None
+        try:
+            self.proc = subprocess.Popen(
+                ["arecord", "-q", "-D", self.device, "-f", "S16_LE", "-r", str(self.rate), "-c", "1", "-t", "raw"],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        except OSError as e:
+            self.proc, self.error = None, f"arecord: {e.strerror or e}"
+            return
+        self._reader = threading.Thread(target=self._read, args=(self.proc, self._chunks, self.levels), daemon=True)
         self._reader.start()
 
-    def _read(self):
+    def _read(self, proc, chunks, levels):
         block = self.rate // 20 * 2  # 50 ms of S16 mono
-        while self.proc and self.proc.poll() is None:
-            b = self.proc.stdout.read(block)
+        while True:                  # until EOF, so audio still in the pipe when arecord stops is kept
+            b = proc.stdout.read(block)
             if not b:
                 break
-            self._chunks.append(b)
-            a = np.frombuffer(b, dtype=np.int16).astype(np.float32)
-            self.levels.append(min(1.0, float(np.sqrt((a ** 2).mean()) / 6000)))
+            chunks.append(b)
+            a = np.frombuffer(b[:len(b) // 2 * 2], dtype=np.int16).astype(np.float32)
+            if a.size:
+                levels.append(min(1.0, float(np.sqrt((a ** 2).mean()) / 6000)))
 
     def stop(self, keep=True):
         """Stop recording. Returns the WAV path (keep=True) and the duration in seconds."""
-        if not self.proc:
+        proc, self.proc = self.proc, None
+        if not proc:
             return None, 0.0
-        self.proc.terminate()
-        self.proc.wait(timeout=2)
-        self.proc = None
-        if self._reader:
-            self._reader.join(timeout=1)
+        if keep and proc.poll() is None:
+            time.sleep(self.tail_s)                # people let go on the last syllable; keep recording a beat
+        died = proc.poll() is not None             # arecord quit by itself: it could not open or read the mic
+        proc.terminate()
+        try:
+            proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        self._reader.join(timeout=1)
+        if died:
+            err = proc.stderr.read().decode(errors="replace").strip().splitlines()
+            self.error = err[-1] if err else f"arecord exited with code {proc.returncode}"
+        proc.stdout.close()
+        proc.stderr.close()
         pcm = b"".join(self._chunks)
+        pcm = pcm[:len(pcm) // 2 * 2]
         dur = len(pcm) / 2 / self.rate
         if not keep:
             return None, dur
@@ -119,6 +142,7 @@ class SimRecorder:
 
     def __init__(self, **_):
         self.levels = []
+        self.error = None
         self._t0 = 0
         self._run = False
 

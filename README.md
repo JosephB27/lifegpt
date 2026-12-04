@@ -1,4 +1,4 @@
-# Field Terminal
+# lifegpt
 
 An offline survival assistant on a Raspberry Pi 4. Hold the button, ask out loud, and the matching manual passages appear on a 2" screen in ~3 s, with a short cited answer from a local LLM underneath. No internet.
 
@@ -18,19 +18,32 @@ An offline survival assistant on a Raspberry Pi 4. Hold the button, ask out loud
 ```bash
 pip install pillow numpy pyyaml requests
 gunzip -c field_archive.db.gz > data/field_archive.db
-cd software && sed -i.bak 's#/home/pi/field-terminal/data#../data#' config.yaml
-python3 -m field_terminal --sim        # frames -> software/sim_frames/latest.png
+cd software
+python3 -m lifegpt --sim             # frames -> software/sim_frames/latest.png
+python3 -m unittest discover tests   # 55 tests, ~4 s, no hardware or library file needed
 ```
+In the sim, Enter = press, Enter again = release (then type the question), `t` + Enter = tap. Without a `llama-server` on port 8080 you get sources only.
 
-**Pi:**
+**Pi** (any user name, any folder):
 ```bash
-git clone <this repo> ~/field-terminal && cd ~/field-terminal
-bash software/scripts/setup_pi.sh
+git clone https://github.com/JosephB27/lifegpt.git && cd lifegpt
+bash software/scripts/setup_pi.sh                 # 30-60 min, the only step that needs internet
+gunzip -c field_archive.db.gz > data/field_archive.db
 .venv/bin/python software/scripts/test_display.py
 .venv/bin/python software/scripts/test_button.py
 bash software/scripts/test_mic.sh
-bash software/scripts/bench_llm.sh
+bash software/scripts/bench_llm.sh                # pick a model from ~/models
+bash software/scripts/install_services.sh ~/models/<model>.gguf   # starts on boot from here on
 ```
+
+## Using it
+
+| Button | Does |
+|---|---|
+| Hold, speak, release | Asks. Sources show first, the answer takes over the screen once it starts arriving. |
+| Tap | Next page: source 1 → 2 → 3 → answer (taps page through a long one) → source 1. |
+| Hold while an answer is still being written | Drops that answer and asks the new question. |
+| Any press after 2 min idle | Wakes the screen. A tap that woke it does nothing else. |
 
 **Case:**
 ```bash

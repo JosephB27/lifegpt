@@ -1,4 +1,4 @@
-# Field Terminal: dimensions, the single source of truth
+# lifegpt: dimensions, the single source of truth
 # ------------------------------------------------------------------
 # Every CAD number comes from this file. hardware/cad/case.py reads it.
 # Units: millimetres. Angles: degrees.

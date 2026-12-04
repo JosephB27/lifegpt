@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Field Terminal: one-time setup on Raspberry Pi OS Lite 64-bit (Bookworm), Raspberry Pi 4 4GB.
-# Run as the default user (assumed 'pi') from the repo root:  bash software/scripts/setup_pi.sh
+# lifegpt: one-time setup on Raspberry Pi OS Lite 64-bit (Bookworm), Raspberry Pi 4 4GB.
+# Run as your normal user (any name, not root) from the repo root:  bash software/scripts/setup_pi.sh
 # Takes ~30-60 min (llama.cpp + whisper.cpp builds). Needs internet once.
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -8,8 +8,9 @@ cd "$HOME"
 
 echo "== apt packages"
 sudo apt-get update
+# libcurl4-openssl-dev: some llama.cpp versions refuse to configure without libcurl headers
 sudo apt-get install -y git cmake build-essential python3-venv python3-dev \
-  python3-lgpio python3-spidev alsa-utils fonts-dejavu-core libopenblas-dev curl
+  python3-lgpio python3-spidev alsa-utils fonts-dejavu-core libopenblas-dev curl libcurl4-openssl-dev
 
 echo "== enable SPI (screen)"
 sudo raspi-config nonint do_spi 0
@@ -31,6 +32,10 @@ cmake --build whisper.cpp/build -j4 --target whisper-cli
 bash whisper.cpp/models/download-ggml-model.sh tiny.en
 bash whisper.cpp/models/download-ggml-model.sh base.en   # optional, more accurate
 
+echo "== query-embedding model (87 MB, into data/embed_model, so vector search works offline later)"
+"$REPO/.venv/bin/python" "$REPO/data/search.py" --fetch-model \
+  || echo "!! could not fetch it. Keyword search still works; retry later with: .venv/bin/python data/search.py --fetch-model"
+
 echo "== models dir"
 mkdir -p "$HOME/models"
 cat <<'MSG'
@@ -41,7 +46,6 @@ Next steps (manual, on purpose):
  2. Put the library in place:  gunzip -c field_archive.db.gz > data/field_archive.db
     (optional) copy embeddings.f16.npy into data/ after building it on your laptop
  3. Wire per hardware/WIRING.md, then run the tests in software/scripts/
- 4. Edit software/systemd/llama-server.service (MODEL=...) and install both services:
-      sudo cp software/systemd/*.service /etc/systemd/system/
-      sudo systemctl daemon-reload && sudo systemctl enable --now llama-server field-terminal
+ 4. Install and start both services with the model you picked:
+      bash software/scripts/install_services.sh ~/models/<model>.gguf
 MSG

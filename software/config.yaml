@@ -1,4 +1,5 @@
-# Field Terminal runtime config. Paths assume the repo is cloned to /home/pi/field-terminal.
+# lifegpt runtime config. Paths: ~ is the home folder of whoever runs the app, relative paths start at
+# this file's folder. So the repo can live anywhere and the user doesn't have to be 'pi'.
 
 button:
   pin: 17               # BCM. DIYables module OUT -> GPIO17 (physical pin 11). VCC -> 3.3 V (pin 17). NEVER 5 V.
@@ -18,12 +19,12 @@ audio:
   rate: 16000
 
 stt:
-  whisper_bin: /home/pi/whisper.cpp/build/bin/whisper-cli
-  model: /home/pi/whisper.cpp/models/ggml-tiny.en.bin
+  whisper_bin: ~/whisper.cpp/build/bin/whisper-cli
+  model: ~/whisper.cpp/models/ggml-tiny.en.bin
   prompt_words: "tourniquet, potable, giardia, hypothermia, splint, iodine, purification, CPR, sterilize"
 
 library:
-  folder: /home/pi/field-terminal/data     # contains field_archive.db (+ embeddings.f16.npy once built)
+  folder: ../data       # field_archive.db (+ embeddings.f16.npy and embed_model/ once built)
   top_k: 3
 
 llm:

@@ -1,6 +1,6 @@
-# CLAUDE.md: Field Terminal
+# CLAUDE.md: lifegpt
 
-You're helping Joseph build **Field Terminal**, an offline "doomsday" survival assistant on a Raspberry Pi 4. Hold one button, ask a question out loud, and the device transcribes it, searches a survival library stored on the device, shows the top source passages on a 2" screen within ~3 s, and streams a short cited answer from a small local LLM underneath. No internet, ever, at runtime.
+You're helping Joseph build **lifegpt**, an offline "doomsday" survival assistant on a Raspberry Pi 4. Hold one button, ask a question out loud, and the device transcribes it, searches a survival library stored on the device, shows the top source passages on a 2" screen within ~3 s, and streams a short cited answer from a small local LLM underneath. No internet, ever, at runtime.
 
 Read this file first, then `hardware/dimensions.yaml` (every physical number) and `docs/OPEN_QUESTIONS.md` (what's still unknown).
 
@@ -33,19 +33,21 @@ hardware/
   cad/render_preview.py       PNG previews of the STLs (no CAD GUI needed)
   cad/out/                    last generated STL/STEP (regenerate, don't hand-edit)
 software/
-  field_terminal/             the app (Python package)
-    app.py                    state machine + render loop (python -m field_terminal [--sim])
+  lifegpt/                    the app (Python package)
+    app.py                    state machine + render loop (python -m lifegpt [--sim])
     ui.py                     320x240 Pillow frames (idle, listening, working, sources, answer)
     st7789.py                 minimal ST7789V SPI driver for the Waveshare 2" panel
     hardware_io.py            tap/hold button, arecord mic, sim twins of both + sim display
     brains.py                 whisper.cpp STT, library search wrapper, llama-server streaming client
     search.py                 hybrid FTS5 + vector search over data/field_archive.db
-  config.yaml                 pins, paths, model URL, timings
-  scripts/                    setup_pi.sh, bench_llm.sh, test_display.py, test_button.py, test_mic.sh
-  systemd/                    llama-server.service, field-terminal.service
+  config.yaml                 pins, paths (~ and relative-to-this-file both work), model URL, timings
+  scripts/                    setup_pi.sh, install_services.sh, bench_llm.sh, test_display.py, test_button.py, test_mic.sh
+  systemd/                    llama-server.service, lifegpt.service: templates, filled in by install_services.sh
+  tests/                      unittest suite (state machine, recorder, search); fakes in helpers.py
 data/
   build_field_archive.py      rebuilds field_archive.db from WorldEndArchive V2 parquet (English only)
-  search.py                   standalone CLI search (same code as software/field_terminal/search.py)
+  search.py                   standalone CLI search. Must stay identical to software/lifegpt/search.py except the HERE line (a test checks)
+  embed_model/                query-embedding model, NOT in git (87 MB). `search.py --fetch-model` or setup_pi.sh puts it here.
   DATASET_CARD.md             Hugging Face dataset card for the fork (CC BY-SA 4.0 + ODbL)
   SOURCES.md                  extra data to add (Tier 1 = index it, Tier 2 = Kiwix browse)
   field_archive.db            NOT in the zip (289 MB). Joseph has field_archive.db.gz; gunzip it here.
@@ -75,14 +77,18 @@ Not yet bought: USB 3 SSD (256 GB), Geekworm X728 UPS HAT + 2× branded 18650 (b
 ## Current state
 
 - **Data:** done. Field Archive = English-only, survival-weighted fork of WorldEndArchive V2: 31,998 entries, 88,509 chunks (~150 words, heading-aware), FTS5 with porter stemming, 35,390 emergency places with lat/lon. Keyword search 4–90 ms. **No embeddings yet. Joseph builds them himself** (`python3 data/build_field_archive.py --out data --embed-only`, all-MiniLM-L6-v2, 384-d, float16). Don't run embedding jobs unless he asks.
-- **Software:** a working skeleton. `python -m field_terminal --sim` runs the full loop on a laptop (frames → `sim_frames/latest.png`, Enter = press/release, `t` = tap, typed question instead of the mic). Tested end-to-end in sim against the real DB. Not yet run on the Pi: the ST7789 init, arecord device and whisper paths need hardware verification.
+- **Software:** a working skeleton. `python -m lifegpt --sim` runs the full loop on a laptop (frames → `sim_frames/latest.png`, Enter = press/release, `t` = tap, typed question instead of the mic). Not yet run on the Pi: the ST7789 init, arecord device and whisper paths need hardware verification. Since the 2026-12-04 state-machine rewrite it has only been run against the 3-entry test library, not the real DB.
+  - State machine (`app.py`): base `state` (IDLE / TRANSCRIBING / SEARCHING / RESULT / MESSAGE) plus a `listening` flag while the button is down. Pages: `0..n-1` = source cards, `n` = the answer. Sources show first; the answer takes the screen once it is > 40 chars unless the user has tapped. A hold during streaming starts a new `turn`, hangs up on llama-server (`AnswerModel.cancel()`, so the cores are free for whisper) and the old stream stops itself. An answer whose stream breaks before `[DONE]` gets " … [answer cut off]" appended. Presses are ignored only while transcribing/searching.
+  - Only the render loop (`App.tick`) talks to the display. Button callbacks change state under `App.lock` and nothing else. Keep it that way: SPI commands from two threads interleave.
+  - Search never downloads: the query model loads from `data/embed_model` only, else keyword-only with a warning. A missing `field_archive.db` is an error in sim and a "No library" screen on the device.
+  - Tests: `cd software && python3 -m unittest discover tests` (55 tests, ~4 s, laptop). They cover the state machine, the recorder (fake `arecord`), the llama-server client (a local HTTP stand-in, HTTP/1.0 and chunked) and search on a 3-entry DB. Nothing in them touches real hardware, whisper or a real llama-server.
 - **CAD:** `hardware/cad/case.py` builds all parts without errors (CadQuery 2.x). Outer size ≈ 134.5 × 67.5 × 38 mm (v1, USB-C powered). Known warning: with the assumed glass thickness (2.4) the screen's corner screw heads (2.8) reach the face, so they get through-holes. That resolves once Joseph measures the glass thickness. Many positions are still `assumed`. See `docs/OPEN_QUESTIONS.md`.
 
 ## Suggested next tasks (in order)
 
 1. Fold Joseph's remaining measurements into `dimensions.yaml` (glass height/offsets/thickness, screen hole spacing, hex length, screw thread, Pi height with fan, fan thickness, button PCB size + stem position, SoC centre). Re-run `python3 hardware/cad/case.py --check`.
 2. Print the coupons first: `coupon_button` (5.2/5.4/5.6 holes, notch count = size), `coupon_hex` (2.9/3.0/3.1 sockets), `coupon_screen` (glass flush fit). Update the YAML with whichever fits.
-3. Pi bring-up in order: `test_display.py` → `test_button.py` → `test_mic.sh` → `bench_llm.sh` (pick the model) → systemd services.
+3. Pi bring-up in order: `setup_pi.sh` → `test_display.py` → `test_button.py` → `test_mic.sh` → `bench_llm.sh` (pick the model) → `install_services.sh ~/models/<model>.gguf`.
 4. Software polish: battery/clock indicator, `base.en` vs `tiny.en` accuracy check, answer TTS (Piper) optional, Kiwix browse mode over the Pi's own hotspot.
 5. Case v2: Geekworm X728 + 2× 18650 bay, low-battery clean shutdown.
 
@@ -97,11 +103,13 @@ python3 hardware/cad/render_preview.py    # PNG previews
 
 # Software on a laptop
 pip install pillow numpy pyyaml requests
-cd software && python3 -m field_terminal --sim --config config.yaml   # set library.folder to ../data
+cd software && python3 -m lifegpt --sim      # needs data/field_archive.db
+cd software && python3 -m unittest discover tests
 
 # Data
-python3 data/search.py "how do I purify creek water"        # run from data/ with field_archive.db present
+python3 data/search.py "how do I purify creek water"        # needs data/field_archive.db
 python3 data/search.py --near 49.28,-123.12 --cat hospital
+python3 data/search.py --fetch-model                        # once, online: query-embedding model -> data/embed_model
 ```
 
 ## Style

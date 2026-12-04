@@ -1,4 +1,4 @@
-# Field Terminal: Build Spec v1.0
+# lifegpt: Build Spec v1.0
 
 > Narrative spec. For CAD numbers, `hardware/dimensions.yaml` wins over anything in this file.
 
@@ -356,7 +356,7 @@ pip install fastembed numpy
 python3 build_field_archive.py --out ./out --embed-only   # resumable, writes embeddings.f16.npy (~68 MB)
 ```
 
-Copy `field_archive.db`, `embeddings.f16.npy` and `search.py` to the Pi. `search.py` picks the vectors up automatically.
+Copy `field_archive.db` and `embeddings.f16.npy` into `data/` on the Pi. Search picks the vectors up automatically, as long as the query model (87 MB) is in `data/embed_model/`. `setup_pi.sh` downloads it there; by hand it's `python3 data/search.py --fetch-model`, once, online. Without it, search prints a warning and stays keyword-only. It never downloads anything at runtime.
 
 **Publishing the fork on Hugging Face (optional):**
 
