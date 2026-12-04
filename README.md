@@ -1,0 +1,50 @@
+# Field Terminal
+
+An offline survival assistant on a Raspberry Pi 4. Hold the button, ask out loud, and the matching manual passages appear on a 2" screen in ~3 s, with a short cited answer from a local LLM underneath. No internet.
+
+![UI frames](docs/images/ui_frames.png)
+
+| Part | Item |
+|---|---|
+| Computer | Raspberry Pi 4 Model B 4GB + CanaKit 30 mm fan |
+| Screen | Waveshare 2inch LCD Module (ST7789V, 240×320 IPS, SPI) |
+| Button | DIYables Button Module (one of a 5-pack) |
+| Mic | Kinobo Mini USB Microphone |
+| Library | Field Archive: 32k entries, 88.5k passages, 35k emergency places (English fork of WorldEndArchive V2) |
+
+## Quick start
+
+**Laptop (no hardware):**
+```bash
+pip install pillow numpy pyyaml requests
+gunzip -c field_archive.db.gz > data/field_archive.db
+cd software && sed -i.bak 's#/home/pi/field-terminal/data#../data#' config.yaml
+python3 -m field_terminal --sim        # frames -> software/sim_frames/latest.png
+```
+
+**Pi:**
+```bash
+git clone <this repo> ~/field-terminal && cd ~/field-terminal
+bash software/scripts/setup_pi.sh
+.venv/bin/python software/scripts/test_display.py
+.venv/bin/python software/scripts/test_button.py
+bash software/scripts/test_mic.sh
+bash software/scripts/bench_llm.sh
+```
+
+**Case:**
+```bash
+pip install cadquery pyyaml
+python3 hardware/cad/case.py           # STL + STEP in hardware/cad/out/
+```
+
+## Docs
+
+- `CLAUDE.md`: project brief for AI coding sessions (start here)
+- `docs/BUILD_SPEC.md`: full spec and reasoning
+- `docs/MEASUREMENTS.md` / `hardware/dimensions.yaml`: every measured number
+- `docs/OPEN_QUESTIONS.md`: what's still unknown
+- `hardware/WIRING.md`, `hardware/ASSEMBLY.md`, `hardware/cad/README.md`
+- `data/SOURCES.md`, `data/DATASET_CARD.md`
+
+Content licenses: Field Archive entries CC BY-SA 4.0 (Wikipedia/Wikibooks via WorldEndArchive V2) and public domain (US Army manuals). Places ODbL 1.0 (© OpenStreetMap contributors).

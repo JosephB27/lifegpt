@@ -1,0 +1,109 @@
+# CLAUDE.md: Field Terminal
+
+You're helping Joseph build **Field Terminal**, an offline "doomsday" survival assistant on a Raspberry Pi 4. Hold one button, ask a question out loud, and the device transcribes it, searches a survival library stored on the device, shows the top source passages on a 2" screen within ~3 s, and streams a short cited answer from a small local LLM underneath. No internet, ever, at runtime.
+
+Read this file first, then `hardware/dimensions.yaml` (every physical number) and `docs/OPEN_QUESTIONS.md` (what's still unknown).
+
+## Ground rules
+
+1. **`hardware/dimensions.yaml` is the single source of truth** for physical dimensions. Never hard-code a dimension in CAD or docs. Add it to the YAML with a `status` (`measured` > `datasheet` > `derived` > `assumed`) and read it from there.
+2. **Joseph's caliper measurements (`status: measured`) beat every datasheet and listing.** Example: the screen glass is 44.0 mm wide even though Waveshare's drawing says 47.8.
+3. Anything `assumed` is a placeholder. When you touch a design decision that depends on one, say so and suggest what to measure.
+4. **Button VCC goes to 3.3 V only (physical pin 17), never 5 V.** The DIYables module puts VCC on its OUT pin when pressed, and 5 V on a GPIO kills the Pi.
+5. Runtime must work with Wi-Fi off. No cloud APIs, telemetry or online model downloads at runtime.
+6. Small models make things up. **Sources are always shown before or alongside the AI answer**, and the prompt forces "Not in the library." when the passages don't cover the question. Don't remove that.
+7. Keep RAM under ~2.5 GB total on the 4 GB Pi (OS ~0.4, LLM 1B Q4 ~1.0, whisper tiny ~0.2, search ~0.3). A model that spills to swap becomes unusable.
+8. Joseph prefers concise answers, then action. When unsure about a physical fit, generate a small test coupon instead of a full print.
+
+## Repo map
+
+```
+CLAUDE.md                     you are here
+README.md                     human quick start
+docs/
+  BUILD_SPEC.md               full narrative spec (why each choice), parts, data sources, risks
+  MEASUREMENTS.md             Joseph's raw caliper notes, verbatim, plus interpretation
+  OPEN_QUESTIONS.md           unknowns, each with what to measure / decide
+  images/                     product photos, UI frames, CAD previews
+hardware/
+  dimensions.yaml             ALL physical numbers (source of truth)
+  WIRING.md                   pin-by-pin wiring (BCM + physical pins)
+  ASSEMBLY.md                 print settings, print order, assembly steps
+  cad/case.py                 parametric CadQuery model -> out/*.stl, *.step
+  cad/render_preview.py       PNG previews of the STLs (no CAD GUI needed)
+  cad/out/                    last generated STL/STEP (regenerate, don't hand-edit)
+software/
+  field_terminal/             the app (Python package)
+    app.py                    state machine + render loop (python -m field_terminal [--sim])
+    ui.py                     320x240 Pillow frames (idle, listening, working, sources, answer)
+    st7789.py                 minimal ST7789V SPI driver for the Waveshare 2" panel
+    hardware_io.py            tap/hold button, arecord mic, sim twins of both + sim display
+    brains.py                 whisper.cpp STT, library search wrapper, llama-server streaming client
+    search.py                 hybrid FTS5 + vector search over data/field_archive.db
+  config.yaml                 pins, paths, model URL, timings
+  scripts/                    setup_pi.sh, bench_llm.sh, test_display.py, test_button.py, test_mic.sh
+  systemd/                    llama-server.service, field-terminal.service
+data/
+  build_field_archive.py      rebuilds field_archive.db from WorldEndArchive V2 parquet (English only)
+  search.py                   standalone CLI search (same code as software/field_terminal/search.py)
+  DATASET_CARD.md             Hugging Face dataset card for the fork (CC BY-SA 4.0 + ODbL)
+  SOURCES.md                  extra data to add (Tier 1 = index it, Tier 2 = Kiwix browse)
+  field_archive.db            NOT in the zip (289 MB). Joseph has field_archive.db.gz; gunzip it here.
+```
+
+## Hardware (what's owned)
+
+| Part | Exact item | Key facts |
+|---|---|---|
+| Computer | Raspberry Pi 4 Model B 4GB (CanaKit starter kit) | 85 × 56 PCB, M2.5 holes in a 58 × 49 pattern |
+| Fan | CanaKit 30 mm fan, measured 29.8 × 29.8 | snap-in holder: 4 clips 12.4 w × 3.2 t, corner holes R2.6, centred over the SoC; red → pin 4 (5 V), black → pin 6 |
+| Screen | Waveshare 2inch LCD Module, ST7789V, 240×320 IPS, SPI | PCB 1.4 thick, glass 44.0 wide, right-aligned 4.8 from the right edge; corner screw heads 2.8 above the PCB; hex standoffs 2.8 across flats, ~8 long (assumed 5-10) |
+| Button | DIYables Button Module (red, from a 5-pack) | cap 5.4 × 5.4 square; panel hole 5.4 square; **PCB bottom → cap base 6.9** (critical); 13.9 total |
+| Mic | Kinobo Mini USB Microphone | USB audio class, plug and play, lower USB 2.0 port |
+| Cables | Dupont jumpers, USB-C PSU | owned |
+
+Not yet bought: USB 3 SSD (256 GB), Geekworm X728 UPS HAT + 2× branded 18650 (battery is **case v2**), PETG/ASA filament, M2.5 heat-set inserts + M2.5×8 screws.
+
+## Case design rules (from Joseph, non-negotiable)
+
+- **Screen:** only the glass is flush with the lid's outer face (printed face-down on the bed). The PCB, flex strip and screw heads sit in a stepped pocket behind it. The window is 44.0 wide, offset 4.8 from the PCB's right edge, not centred.
+- **Screen mount:** the four hex standoffs drop into hex sockets (3.0 across flats = 2.8 + clearance) so they can't spin, and the screen screws into them. Current implementation: a separate `screen_retainer` plate with the hex sockets, screwed to two heat-set bosses in the lid. Joseph may prefer the sockets molded into the lid. Ask before changing the concept.
+- **Button:** only the cap sticks out. Hole is 5.4 × 5.4 square so the cap passes through and snaps onto the switch stem. PCB bottom sits 6.9 below the outer face, so the cap base is flush with the face.
+- **Pi:** standard Pi 4 port cutouts (official mechanical drawing). Tray pocket 93.7 × 62.7. One integrated bottom shell (no separate base plate) unless Joseph asks otherwise.
+- **Fan holder:** a copy of the CanaKit lid's snap-in mount, centred over the SoC.
+
+## Current state
+
+- **Data:** done. Field Archive = English-only, survival-weighted fork of WorldEndArchive V2: 31,998 entries, 88,509 chunks (~150 words, heading-aware), FTS5 with porter stemming, 35,390 emergency places with lat/lon. Keyword search 4–90 ms. **No embeddings yet. Joseph builds them himself** (`python3 data/build_field_archive.py --out data --embed-only`, all-MiniLM-L6-v2, 384-d, float16). Don't run embedding jobs unless he asks.
+- **Software:** a working skeleton. `python -m field_terminal --sim` runs the full loop on a laptop (frames → `sim_frames/latest.png`, Enter = press/release, `t` = tap, typed question instead of the mic). Tested end-to-end in sim against the real DB. Not yet run on the Pi: the ST7789 init, arecord device and whisper paths need hardware verification.
+- **CAD:** `hardware/cad/case.py` builds all parts without errors (CadQuery 2.x). Outer size ≈ 134.5 × 67.5 × 38 mm (v1, USB-C powered). Known warning: with the assumed glass thickness (2.4) the screen's corner screw heads (2.8) reach the face, so they get through-holes. That resolves once Joseph measures the glass thickness. Many positions are still `assumed`. See `docs/OPEN_QUESTIONS.md`.
+
+## Suggested next tasks (in order)
+
+1. Fold Joseph's remaining measurements into `dimensions.yaml` (glass height/offsets/thickness, screen hole spacing, hex length, screw thread, Pi height with fan, fan thickness, button PCB size + stem position, SoC centre). Re-run `python3 hardware/cad/case.py --check`.
+2. Print the coupons first: `coupon_button` (5.2/5.4/5.6 holes, notch count = size), `coupon_hex` (2.9/3.0/3.1 sockets), `coupon_screen` (glass flush fit). Update the YAML with whichever fits.
+3. Pi bring-up in order: `test_display.py` → `test_button.py` → `test_mic.sh` → `bench_llm.sh` (pick the model) → systemd services.
+4. Software polish: battery/clock indicator, `base.en` vs `tiny.en` accuracy check, answer TTS (Piper) optional, Kiwix browse mode over the Pi's own hotspot.
+5. Case v2: Geekworm X728 + 2× 18650 bay, low-battery clean shutdown.
+
+## Commands
+
+```bash
+# CAD
+pip install cadquery pyyaml numpy-stl matplotlib
+python3 hardware/cad/case.py              # all parts -> hardware/cad/out/
+python3 hardware/cad/case.py --check      # dimensions report + warnings only
+python3 hardware/cad/render_preview.py    # PNG previews
+
+# Software on a laptop
+pip install pillow numpy pyyaml requests
+cd software && python3 -m field_terminal --sim --config config.yaml   # set library.folder to ../data
+
+# Data
+python3 data/search.py "how do I purify creek water"        # run from data/ with field_archive.db present
+python3 data/search.py --near 49.28,-123.12 --cat hospital
+```
+
+## Style
+
+Code: plain Python, no frameworks beyond what's listed, type-light, comments only where a number or choice isn't obvious. On-screen UI: black background, ≥16 px text, amber for warnings, one blue accent. Docs: short, numbers first, no marketing tone.

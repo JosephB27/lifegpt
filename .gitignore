@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Simulator output and local config edits
+sim_frames/
+*.bak
+
+# Library + embeddings (too large for git; see README)
+data/field_archive.db
+data/field_archive.db.gz
+data/*.npy
+data/wea/
+data/out/
+
+.DS_Store

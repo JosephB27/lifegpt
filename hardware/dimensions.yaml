@@ -1,0 +1,155 @@
+# Field Terminal: dimensions, the single source of truth
+# ------------------------------------------------------------------
+# Every CAD number comes from this file. hardware/cad/case.py reads it.
+# Units: millimetres. Angles: degrees.
+#
+# status:
+#   measured   Joseph measured it with calipers on the real part (trust this over anything else)
+#   datasheet  official drawing / manufacturer spec
+#   derived    calculated from other values here (formula given)
+#   assumed    a reasonable default chosen to keep moving. VERIFY before final print.
+#
+# Coordinate system (used everywhere in CAD and docs):
+#   Origin = Raspberry Pi 4 PCB, bottom face, lower-left corner.
+#   +X along the long edge, toward the USB/Ethernet end (x = 85 is the USB/Ethernet edge).
+#   +Y across the board, toward the 40-pin GPIO header (y = 0 is the USB-C/micro-HDMI edge).
+#   +Z up, out of the component side. z = 0 is the PCB bottom face.
+#   The lid's outer top face (where the screen glass is flush) faces +Z.
+
+units: mm
+
+print:
+  nozzle: 0.4
+  layer_height: 0.2
+  material: PETG            # or ASA. Not PLA (softens ~55-60 C, Pi + car = too hot)
+  fit_clearance: 0.2        # per side, for parts that slide into pockets; status: assumed (typical FDM)
+  press_clearance: 0.1      # per side, for snug press fits; status: assumed
+
+# ------------------------------------------------------------------
+raspberry_pi_4:
+  model: Raspberry Pi 4 Model B 4GB
+  pcb_length: {value: 85.0, status: datasheet}
+  pcb_width: {value: 56.0, status: datasheet}
+  pcb_thickness: {value: 1.5, status: datasheet, note: "nominal 1.4-1.6"}
+  corner_radius: {value: 3.0, status: datasheet}
+  mount_hole_diameter: {value: 2.7, status: datasheet, note: "M2.5 clearance"}
+  mount_holes_xy:            # hole centres, 58 x 49 pattern, 3.5 in from edges
+    status: datasheet
+    value: [[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]]
+  standoff_height: {value: 3.0, status: assumed, note: "floor top to PCB bottom; clears solder joints"}
+  standoff_od: {value: 6.0, status: assumed, note: "keep-out ring on the Pi is ~6 mm"}
+  heat_set_insert: {value: "M2.5 x 4 OD3.5", status: assumed, note: "hole for insert = 3.6-4.0 depending on brand"}
+  # Tallest parts (from PCB bottom). Datasheet-nominal, VERIFY on Joseph's board.
+  usb_stack_top_z: {value: 17.5, status: datasheet, note: "PCB 1.5 + USB stack 16.0"}
+  ethernet_top_z: {value: 15.0, status: datasheet, note: "PCB 1.5 + 13.5"}
+  gpio_header_top_z: {value: 10.0, status: datasheet, note: "PCB 1.5 + 8.5"}
+  soc_center_xy:
+    value: [26.0, 31.5]
+    status: assumed
+    note: "BCM2711 under the CanaKit heatsink. Estimate from board photos. VERIFY: measure from the board's left edge (x) and USB-C edge (y) to the heatsink centre."
+  ports:                     # edge connectors that need case openings
+    usb_c_power:   {edge: y0, center_x: 11.2, center_z: 3.2, opening_w: 12.0, opening_h: 7.0, status: datasheet, note: "opening sized for the plug overmold"}
+    micro_hdmi_0:  {edge: y0, center_x: 26.0, center_z: 3.0, opening_w: 11.0, opening_h: 8.0, status: datasheet, note: "setup only; optional opening"}
+    micro_hdmi_1:  {edge: y0, center_x: 39.5, center_z: 3.0, opening_w: 11.0, opening_h: 8.0, status: datasheet, note: "not used; no opening by default"}
+    audio:         {edge: y0, center_x: 53.5, center_z: 4.5, opening_w: 7.0, opening_h: 7.0, status: datasheet, note: "not used; no opening by default"}
+    usb2_stack:    {edge: x85, center_y: 9.0,  status: datasheet, note: "lower port = Kinobo mic (inside the case)"}
+    usb3_stack:    {edge: x85, center_y: 27.0, status: datasheet, note: "SSD (cable exits through the end wall slot)"}
+    ethernet:      {edge: x85, center_y: 45.75, status: datasheet, note: "not used"}
+  tray_pocket:               # Joseph's number for the Pi zone of the base (ports included)
+    length: {value: 93.7, status: measured}
+    width: {value: 62.7, status: measured}
+    # Pi centred in the tray: margins (93.7-85)/2 = 4.35 and (62.7-56)/2 = 3.35
+    pi_offset_in_tray: {value: [4.35, 3.35], status: derived}
+  height_with_fan_fitted: {value: null, status: assumed, note: "NOT MEASURED. PCB bottom to top of fan in the CanaKit holder. Needed to confirm lid height."}
+
+# ------------------------------------------------------------------
+canakit_fan:
+  size: {value: 29.8, status: measured, note: "square, sold as 30 x 30"}
+  thickness: {value: 7.0, status: assumed, note: "NOT MEASURED. Typical 30 mm fans are 7-10 mm."}
+  wires: "red -> GPIO pin 4 (5V), black -> pin 6 (GND)"
+  holder:                    # copy of the CanaKit lid's snap-in mount
+    frame_inner: {value: 30.2, status: derived, formula: "size + 2*fit_clearance"}
+    frame_wall: {value: 2.0, status: assumed}
+    clip_width: {value: 12.4, status: measured}
+    clip_thickness: {value: 3.2, status: measured}
+    clip_count: {value: 4, status: measured, note: "one centred on each side of the frame"}
+    clip_hook_depth: {value: 0.8, status: assumed, note: "inward lip that catches the fan edge"}
+    clip_hook_height: {value: 1.2, status: assumed}
+    clip_length: {value: null, status: derived, note: "= fan thickness + hook height + 0.3"}
+    corner_hole_radius: {value: 2.6, status: measured, note: "fan corner posts sit in these (diameter 5.2)"}
+    position: "centred over raspberry_pi_4.soc_center_xy"
+
+# ------------------------------------------------------------------
+screen:
+  model: Waveshare 2inch LCD Module (ST7789V, 240x320 IPS, SPI)
+  pcb_length: {value: 58.0, status: datasheet, note: "landscape X"}
+  pcb_width: {value: 35.0, status: datasheet, note: "landscape Y"}
+  pcb_thickness: {value: 1.4, status: measured}
+  glass_width: {value: 44.0, status: measured, note: "the drawing says 47.8 but that includes the flex/circuit strip"}
+  glass_offset_from_right_edge: {value: 4.8, status: measured, note: "glass is right-aligned on the PCB, not centred. 'Right' = with the pin-label strip on the LEFT."}
+  glass_height: {value: 34.6, status: assumed, note: "Joseph: 'essentially flush' with the PCB height (35.0). VERIFY exact value and top/bottom offsets."}
+  glass_offset_from_bottom_edge: {value: 0.2, status: assumed, note: "VERIFY"}
+  glass_thickness: {value: 2.4, status: assumed, note: "PCB front face to glass front face. Waveshare panel spec lists 2.4 outline thickness. VERIFY: it decides whether the corner screw heads can hide behind the glass (see screw_head_height)."}
+  active_area: {value: [40.8, 30.6], status: datasheet, note: "lit pixels, landscape W x H"}
+  screw_head_height: {value: 2.8, status: measured, note: "PCB front face to top of the corner screw heads"}
+  screw_head_diameter: {value: 4.0, status: assumed, note: "VERIFY"}
+  mount_holes_xy:
+    value: [[2.5, 2.5], [55.5, 2.5], [2.5, 32.5], [55.5, 32.5]]
+    status: assumed
+    note: "PCB-local coords from the lower-left corner (landscape, pin strip on the left). VERIFY: measure centre-to-centre spacing both ways + one hole to the edge."
+  screw_thread_d: {value: 2.0, status: assumed, note: "VERIFY thread OD (M2 vs M2.5)"}
+  back_components_height: {value: 3.0, status: assumed, note: "PCB back face to tallest part (PH2.0 socket). VERIFY"}
+  connector_side: {value: left, status: assumed, note: "PH2.0 socket is on the pin-label strip side. VERIFY"}
+  hex_standoff:
+    across_flats: {value: 2.8, status: measured, note: "regular hexagon"}
+    across_corners: {value: 3.23, status: derived, formula: "across_flats / cos(30)"}
+    length: {value: 8.0, status: assumed, note: "Joseph: 'around 0.5-1 cm'. Parameter range 5-10. VERIFY"}
+  hex_socket:
+    across_flats: {value: 3.0, status: derived, formula: "hex across_flats + 2*0.1 (snug, anti-rotation)"}
+    depth: {value: 3.0, status: assumed, note: "how far the standoff tip sits in the socket"}
+    orientation: "flats parallel to the PCB edges"
+
+# ------------------------------------------------------------------
+button:
+  model: DIYables Button Module (red one used; 4 spares)
+  cap_size: {value: 5.4, status: measured, note: "cap is basically square, 5.4 x 5.4"}
+  hole_size: {value: 5.4, status: measured, note: "Joseph's spec: 5.4 x 5.4 square, so the cap passes through and snaps onto the clicker. Print the coupon; if it rubs, set 5.6."}
+  pcb_bottom_to_cap_base: {value: 6.9, status: measured, note: "THE critical number. Cap fully pressed onto the stem."}
+  pcb_bottom_to_cap_top: {value: 13.9, status: measured, note: "reference only"}
+  cap_height: {value: 7.0, status: derived, formula: "13.9 - 6.9"}
+  press_travel: {value: 0.4, status: assumed, note: "tactile switch travel; confirm by feel"}
+  pcb_length: {value: 24.0, status: assumed, note: "VERIFY"}
+  pcb_width: {value: 15.0, status: assumed, note: "VERIFY"}
+  pcb_thickness: {value: 1.6, status: assumed}
+  switch_body_top_from_pcb_bottom: {value: 5.1, status: assumed, note: "PCB 1.6 + 6x6 tactile body ~3.5. VERIFY: sets how thin the wall must be locally."}
+  stem_offset_xy: {value: [12.0, 7.5], status: assumed, note: "switch stem centre in PCB-local coords. VERIFY"}
+  header: "3-pin right-angle 2.54 mm: VCC, OUT, GND (check print on board)"
+  header_plug_clearance: {value: 14.0, status: assumed, note: "Dupont housing + bend"}
+  design_rule: "Only the cap is visible outside. Cap base sits flush with the outer face."
+
+# ------------------------------------------------------------------
+mic:
+  model: Kinobo Mini USB Microphone
+  protrusion_from_port_face: {value: 15.0, status: assumed, note: "VERIFY"}
+  body: {value: [14.0, 6.0, 12.0], status: assumed, note: "W x H x D of the black cap. VERIFY"}
+  port: "Pi lower USB 2.0 port (black), x = 85 end, y ~ 9"
+
+# ------------------------------------------------------------------
+case_v1:                     # desk/USB-C powered. Battery HAT version = v2 (later)
+  wall: {value: 2.4, status: assumed, note: "6 perimeters at 0.4"}
+  floor: {value: 2.0, status: assumed}
+  top_skin: {value: 2.0, status: assumed}
+  corner_radius: {value: 4.0, status: assumed}
+  port_bay_length: {value: 36.0, status: assumed, note: "space past the Pi's USB end for the mic dongle, SSD cable, button PCB"}
+  split_z: {value: 12.0, status: assumed, note: "height (from Pi PCB bottom) where lid meets shell; below the USB stack top so the stack sits in the shell"}
+  top_z: {value: 33.0, status: derived, note: "Pi PCB bottom to lid outer face. Driven by USB stack (17.5) + screen stack (glass + PCB + standoff + retainer) + 1 mm. case.py recomputes and warns if too small."}
+  lid_lip: {value: 1.2, status: assumed, note: "alignment lip, lid into shell"}
+  lid_screws: "4x M2.5 x 8 through lid corners into heat-set inserts in shell corner bosses"
+  layout_top_face:           # positions in the global XY frame
+    fan_center: "= soc_center_xy"
+    screen_pcb_origin_xy: {value: [46.5, 10.5], status: assumed, note: "lower-left of the screen PCB (landscape, pin strip on the left). Over the USB end + bay. Keeps 0.8 mm between the screen rim and the fan's +X snap clip (ends x~44.3) so the clip can flex."}
+    button_stem_xy: {value: [116.0, 28.0], status: assumed, note: "right of the screen, under the right thumb"}
+    button_pcb_rotation: {value: 90, status: assumed, note: "PCB long axis along Y so it fits in the bay"}
+  mic_grille: {wall: front (y min), x_range: [92, 104], z_range: [3, 13], status: assumed}
+  ssd_cable_slot: {wall: right end, center_y: 27.0, w: 12.0, h: 8.0, center_z: 9.0, status: assumed}
+  exhaust_vents: {walls: [back], note: "slots on the GPIO side, away from the mic"}

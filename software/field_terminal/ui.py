@@ -1,0 +1,166 @@
+"""
+Screen frames for the 320x240 landscape display. Pure Pillow, so they render the same on the Pi and
+in the laptop simulator.
+
+Style: white/near-white text on black, one accent colour (amber) for warnings, one (blue) for activity.
+Minimum text size 16 px; the screen is 2.0 inches so anything smaller is unreadable at arm's length.
+"""
+import math
+import os
+import textwrap
+
+from PIL import Image, ImageDraw, ImageFont
+
+W, H = 320, 240
+BG = (0, 0, 0)
+FG = (238, 238, 228)
+DIM = (130, 130, 124)
+ACCENT = (93, 140, 215)      # activity
+WARN = (240, 176, 64)        # warnings
+
+_FONT_CANDIDATES = [
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+    "/Library/Fonts/Arial.ttf",
+    "C:/Windows/Fonts/arial.ttf",
+]
+_BOLD_CANDIDATES = [
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/Library/Fonts/Arial Bold.ttf",
+    "C:/Windows/Fonts/arialbd.ttf",
+]
+
+
+def _font(size, bold=False):
+    for p in (_BOLD_CANDIDATES if bold else _FONT_CANDIDATES):
+        if os.path.exists(p):
+            return ImageFont.truetype(p, size)
+    return ImageFont.load_default()
+
+
+F_BODY = _font(17)
+F_SMALL = _font(14)
+F_TITLE = _font(19, bold=True)
+F_BIG = _font(28, bold=True)
+
+
+def _blank():
+    img = Image.new("RGB", (W, H), BG)
+    return img, ImageDraw.Draw(img)
+
+
+def _wrap(draw, text, font, width_px):
+    """Word-wrap by pixel width."""
+    out = []
+    for para in text.split("\n"):
+        words, line = para.split(), ""
+        for w in words:
+            t = (line + " " + w).strip()
+            if draw.textlength(t, font=font) <= width_px:
+                line = t
+            else:
+                if line:
+                    out.append(line)
+                line = w
+        out.append(line)
+    return out
+
+
+def idle(battery=None, t=0.0):
+    img, d = _blank()
+    r = 34 + 4 * math.sin(t * 2)
+    d.ellipse([W / 2 - r, 92 - r, W / 2 + r, 92 + r], outline=ACCENT, width=3)
+    d.rounded_rectangle([W / 2 - 8, 70, W / 2 + 8, 104], radius=8, fill=FG)          # mic glyph
+    d.arc([W / 2 - 16, 82, W / 2 + 16, 114], 0, 180, fill=FG, width=3)
+    d.line([W / 2, 114, W / 2, 122], fill=FG, width=3)
+    msg = "Hold to ask"
+    d.text(((W - d.textlength(msg, font=F_TITLE)) / 2, 150), msg, font=F_TITLE, fill=FG)
+    hint = "tap = next  ·  offline"
+    d.text(((W - d.textlength(hint, font=F_SMALL)) / 2, 182), hint, font=F_SMALL, fill=DIM)
+    if battery is not None:
+        d.text((W - 54, 8), f"{battery:3d}%", font=F_SMALL, fill=DIM)
+    return img
+
+
+def listening(levels):
+    """levels: list of 0..1 mic levels, newest last."""
+    img, d = _blank()
+    d.text((14, 12), "Listening…", font=F_TITLE, fill=FG)
+    bars = levels[-24:]
+    bw = (W - 28) // 24 - 1
+    for i, lv in enumerate(bars):
+        h = 8 + lv * 120
+        x = 14 + i * (bw + 1)
+        d.rounded_rectangle([x, 130 - h / 2, x + bw - 2, 130 + h / 2], radius=3, fill=ACCENT)
+    d.text((14, 210), "release to ask", font=F_SMALL, fill=DIM)
+    return img
+
+
+def working(stage, question="", t=0.0):
+    """Spinner + stage name. stage: 'Transcribing', 'Searching', 'Thinking'."""
+    img, d = _blank()
+    cx, cy, r = W / 2, 92, 30
+    for i in range(12):
+        a = t * 6 + i * math.pi / 6
+        alpha = (i + 1) / 12
+        col = tuple(int(c * alpha) for c in ACCENT)
+        x0, y0 = cx + math.cos(a) * r, cy + math.sin(a) * r
+        d.ellipse([x0 - 4, y0 - 4, x0 + 4, y0 + 4], fill=col)
+    d.text(((W - d.textlength(stage, font=F_TITLE)) / 2, 140), stage, font=F_TITLE, fill=FG)
+    if question:
+        lines = _wrap(d, f"“{question}”", F_SMALL, W - 28)[:3]
+        for i, ln in enumerate(lines):
+            d.text(((W - d.textlength(ln, font=F_SMALL)) / 2, 172 + i * 18), ln, font=F_SMALL, fill=DIM)
+    return img
+
+
+def sources(items, page=0, footer="writing answer…"):
+    """items: list of dicts with title, section, warnings. Shows one card per page, full-screen."""
+    img, d = _blank()
+    if not items:
+        d.text((14, 100), "Nothing in the library.", font=F_TITLE, fill=FG)
+        return img
+    it = items[page % len(items)]
+    d.text((14, 8), f"[{page % len(items) + 1}/{len(items)}]", font=F_SMALL, fill=ACCENT)
+    y = 30
+    for ln in _wrap(d, it["title"], F_TITLE, W - 28)[:2]:
+        d.text((14, y), ln, font=F_TITLE, fill=FG); y += 24
+    if it.get("section"):
+        d.text((14, y), it["section"][:34], font=F_SMALL, fill=DIM); y += 22
+    for wtxt in it.get("warnings", [])[:2]:
+        for ln in _wrap(d, "! " + wtxt, F_SMALL, W - 28)[:3]:
+            if y > H - 46:
+                break
+            d.text((14, y), ln, font=F_SMALL, fill=WARN); y += 18
+        y += 4
+    body = it.get("text", "").replace("\n", " ")
+    for ln in _wrap(d, body, F_SMALL, W - 28):
+        if y > H - 46:
+            break
+        d.text((14, y), ln, font=F_SMALL, fill=FG); y += 18
+    d.text((14, H - 24), footer, font=F_SMALL, fill=DIM)
+    return img
+
+
+def answer(text, scroll=0, done=False):
+    """Streaming/finished answer, word-wrapped, auto-scrolls to the newest line unless scroll is set."""
+    img, d = _blank()
+    lines = _wrap(d, text, F_BODY, W - 24)
+    per_page = (H - 40) // 22
+    if scroll is None or not done:
+        start = max(0, len(lines) - per_page)
+    else:
+        start = min(scroll, max(0, len(lines) - per_page))
+    for i, ln in enumerate(lines[start:start + per_page]):
+        d.text((12, 8 + i * 22), ln, font=F_BODY, fill=FG)
+    status = "tap = sources · hold = new question" if done else "writing…"
+    d.text((12, H - 24), status, font=F_SMALL, fill=DIM)
+    return img, len(lines), per_page
+
+
+def message(title, body=""):
+    img, d = _blank()
+    d.text((14, 70), title, font=F_BIG, fill=FG)
+    for i, ln in enumerate(_wrap(d, body, F_SMALL, W - 28)[:5]):
+        d.text((14, 116 + i * 18), ln, font=F_SMALL, fill=DIM)
+    return img

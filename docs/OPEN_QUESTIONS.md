@@ -1,0 +1,26 @@
+# Open questions
+
+Each item lists what's unknown, what CAD/software currently assumes, and how to resolve it. Ordered by impact on the first full print.
+
+| # | Unknown | Assumed now | Why it matters | How to resolve |
+|---|---|---|---|---|
+| 1 | Screen glass thickness (PCB front face → glass face) | 2.4 | If < 2.8, the corner screw heads stick past the glass, which forces visible through-holes or low-profile screws | Calipers. Then re-run `case.py --check` |
+| 2 | Screen glass height + top/bottom offsets | 34.6, 0.2 from bottom | Window size/position | Calipers on the glass only |
+| 3 | Screen mounting-hole spacing (both directions) + one hole to an edge | 53 × 30 centres, 2.5 from edges | Hex socket positions | Calipers centre-to-centre (measure edge-to-edge of two holes, subtract one diameter) |
+| 4 | Hex standoff length | 8.0 (range 5–10) | Retainer height → lid height | Calipers |
+| 5 | Screw thread (M2 vs M2.5) and head diameter | M2, head 4.0 | Clearance holes, head relief | Calipers on thread OD + head |
+| 6 | Parts on the back of the screen PCB (PH2.0 socket height, side) | 3.0, left side | Retainer clearance and cable exit | Calipers + photo |
+| 7 | Pi height with the CanaKit heatsink + fan fitted | not measured | Lid height over the fan | PCB bottom → top of fan |
+| 8 | CanaKit fan thickness | 7.0 | Clip length, frame depth | Calipers |
+| 9 | CanaKit fan corner-post pitch | 24.0 (standard) | Corner hole positions (R2.6) | Calipers centre-to-centre of the corner posts |
+| 10 | SoC centre on the Pi (heatsink centre) | (26.0, 31.5) from the left edge / USB-C edge | Fan holder position | Ruler from the board's left edge (x) and USB-C edge (y) |
+| 11 | Button PCB size, stem position, mounting holes | 24 × 15, stem (12, 7.5), no holes | Rail size and button position | Calipers + photo |
+| 12 | Button switch body top (from PCB bottom) | 5.1 | Local skin thickness over the switch (must stay ≥ 1.0) | Calipers |
+| 13 | Button press travel | 0.4 | Cap must click before it bottoms out | Feel / calipers pressed vs released |
+| 14 | Kinobo mic protrusion from the port face and cap size | 15 mm, 14 × 6 × 12 | Mic grille location | Calipers |
+| 15 | Retainer concept: separate plate (v1) vs hex sockets molded into the lid | separate plate | Joseph's preference | Ask Joseph |
+| 16 | Case v1 vs v2: battery (X728 + 2× 18650) now or later | later (v2) | Case height and length | Ask Joseph |
+| 17 | Which way the screen faces (pin strip left or right) | pin strip on the left | Window offset side | Photo of the intended orientation |
+| 18 | Which LLM | pick with `bench_llm.sh` | Speed vs quality | Benchmark on the Pi |
+
+Missing input: Joseph mentioned a Pi screenshot that never arrived. Ask for it again if the board details matter (ports, heatsink, holder).

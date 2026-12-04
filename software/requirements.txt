@@ -1,0 +1,8 @@
+# On the Pi (inside the venv created by setup_pi.sh, with --system-site-packages for lgpio/spidev)
+pillow>=10
+numpy>=1.26
+pyyaml>=6
+requests>=2.31
+gpiozero>=2.0
+spidev>=3.6
+fastembed>=0.3        # query embeddings once data/embeddings.f16.npy exists (ONNX Runtime, aarch64 OK)

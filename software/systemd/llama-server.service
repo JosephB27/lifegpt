@@ -1,0 +1,14 @@
+[Unit]
+Description=llama.cpp server for Field Terminal (model stays loaded in RAM)
+After=network-online.target
+
+[Service]
+User=pi
+# EDIT: set the model you picked with bench_llm.sh (1B-class Q4_K_M recommended on a 4 GB Pi 4)
+Environment=MODEL=/home/pi/models/CHANGE-ME.gguf
+ExecStart=/home/pi/llama.cpp/build/bin/llama-server -m ${MODEL} --host 127.0.0.1 --port 8080 -t 4 -c 2048 --no-webui
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
