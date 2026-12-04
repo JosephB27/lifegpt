@@ -4,7 +4,8 @@ lifegpt case v1, parametric CadQuery model.
 
 Reads every dimension from ../dimensions.yaml and writes STL + STEP files to ./out/:
   bottom_shell      Pi tray, standoffs, port openings, mic grille, vents, lid-screw bosses
-  lid               top face: screen window (glass flush), fan holder with snap clips, button hole + rails
+  lid               top face: screen window (glass flush), vent over the SoC, button hole + rails
+                    (+ the snap-in fan holder when canakit_fan.fitted is true)
   screen_retainer   clamp plate with hex sockets for the screen's standoffs
   coupon_button     test plate: button holes 5.2 / 5.4 / 5.6
   coupon_hex        test plate: hex sockets 2.9 / 3.0 / 3.1 across flats
@@ -60,6 +61,7 @@ TRAY_L, TRAY_W = v(PI["tray_pocket"]["length"]), v(PI["tray_pocket"]["width"])
 MX, MY = (TRAY_L - PI_L) / 2, (TRAY_W - PI_W) / 2
 
 FAN = D["canakit_fan"]
+FAN_FITTED = v(FAN["fitted"])                    # false: no holder in the lid, only the vent over the SoC
 FAN_S, FAN_T = v(FAN["size"]), v(FAN["thickness"])
 FH = FAN["holder"]
 FAN_IN = FAN_S + 2 * FIT
@@ -198,14 +200,10 @@ def bottom_shell():
 
 
 # ---------------------------------------------------------------- lid parts
-def fan_holder(lid):
+def soc_vent(lid):
+    """Round holes through the skin inside a 27 mm circle over the SoC: the fan's intake, or with no fan
+    the way out for warm air (in through the floor vents under the Pi)."""
     fx, fy = SOC
-    z_top = Z_SKIN_BOT
-    frame_h = FAN_T + HOOK_H + 0.3
-    z_bot = z_top - frame_h
-    half_in = FAN_IN / 2
-
-    # intake grille: round holes inside a 27 mm circle through the skin
     pitch, hd = 3.6, 2.8
     n = int(14 / pitch) + 1
     for i in range(-n, n + 1):
@@ -213,6 +211,15 @@ def fan_holder(lid):
             px, py = fx + i * pitch + (pitch / 2 if j % 2 else 0), fy + j * pitch * 0.866
             if math.hypot(px - fx, py - fy) <= 13.5 - hd / 2:
                 lid = lid.cut(cyl(px, py, Z_SKIN_BOT - 0.1, TOP + 0.1, hd))
+    return lid
+
+
+def fan_holder(lid):
+    fx, fy = SOC
+    z_top = Z_SKIN_BOT
+    frame_h = FAN_T + HOOK_H + 0.3
+    z_bot = z_top - frame_h
+    half_in = FAN_IN / 2
 
     # corner holes the fan's corner posts sit in (R2.6)
     for sx in (-1, 1):
@@ -329,7 +336,9 @@ def lid():
     # lip must not block the corner bosses
     for bx, by in CORNER_BOSSES:
         body = body.cut(cyl(bx, by, SPLIT - 2.5, SPLIT, 7.6))
-    body = fan_holder(body)
+    body = soc_vent(body)
+    if FAN_FITTED:
+        body = fan_holder(body)
     body = screen_pocket(body)
     body = button_mount(body)
     # front-wall cutouts that cross the split line
@@ -410,7 +419,8 @@ def report():
         f"Screen back parts end at {Z_SPCB_BACK - BACK_PARTS:.2f}; retainer top {Z_RET_TOP:.2f} "
         f"(retainer window clears the socket)",
         f"Button: PCB bottom {TOP - BTN_CAP_BASE:.2f}, cap base at the face ({TOP}), cap top {TOP + 7.0:.2f}",
-        f"Fan frame: {Z_SKIN_BOT - FAN_T - HOOK_H - 0.3:.2f}..{Z_SKIN_BOT:.2f}, centred on SoC {SOC}",
+        f"Fan frame: {Z_SKIN_BOT - FAN_T - HOOK_H - 0.3:.2f}..{Z_SKIN_BOT:.2f}, centred on SoC {SOC}" if FAN_FITTED
+        else f"Fan: not fitted. Vent grille in the lid over the SoC {SOC}",
     ]
     return lines
 

@@ -64,6 +64,8 @@ raspberry_pi_4:
 
 # ------------------------------------------------------------------
 canakit_fan:
+  fitted: false              # Joseph, 2026-12-04: model v1 without the fan. true puts the snap-in holder back in the lid.
+                             # The numbers below are kept for that; none of them shape the case while this is false.
   size: {value: 29.8, status: measured, note: "square, sold as 30 x 30"}
   thickness: {value: 7.0, status: assumed, note: "NOT MEASURED. Typical 30 mm fans are 7-10 mm."}
   wires: "red -> GPIO pin 4 (5V), black -> pin 6 (GND)"
@@ -146,8 +148,8 @@ case_v1:                     # desk/USB-C powered. Battery HAT version = v2 (lat
   lid_lip: {value: 1.2, status: assumed, note: "alignment lip, lid into shell"}
   lid_screws: "4x M2.5 x 8 through lid corners into heat-set inserts in shell corner bosses"
   layout_top_face:           # positions in the global XY frame
-    fan_center: "= soc_center_xy"
-    screen_pcb_origin_xy: {value: [46.5, 10.5], status: assumed, note: "lower-left of the screen PCB (landscape, pin strip on the left). Over the USB end + bay. Keeps 0.8 mm between the screen rim and the fan's +X snap clip (ends x~44.3) so the clip can flex."}
+    soc_vent_center: "= soc_center_xy (the fan holder too, when canakit_fan.fitted)"
+    screen_pcb_origin_xy: {value: [46.5, 10.5], status: assumed, note: "lower-left of the screen PCB (landscape, pin strip on the left). Over the USB end + bay. With the fan fitted this keeps 0.8 mm between the screen rim and the fan's +X snap clip (ends x~44.3) so the clip can flex."}
     button_stem_xy: {value: [116.0, 28.0], status: assumed, note: "right of the screen, under the right thumb"}
     button_pcb_rotation: {value: 90, status: assumed, note: "PCB long axis along Y so it fits in the bay"}
   mic_grille: {wall: front (y min), x_range: [92, 104], z_range: [3, 13], status: assumed}

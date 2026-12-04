@@ -61,7 +61,7 @@ data/
 | Part | Exact item | Key facts |
 |---|---|---|
 | Computer | Raspberry Pi 4 Model B 4GB (CanaKit starter kit) | 85 × 56 PCB, M2.5 holes in a 58 × 49 pattern |
-| Fan | CanaKit 30 mm fan, measured 29.8 × 29.8 | snap-in holder: 4 clips 12.4 w × 3.2 t, corner holes R2.6, centred over the SoC; red → pin 4 (5 V), black → pin 6 |
+| Fan | CanaKit 30 mm fan, measured 29.8 × 29.8 | **not fitted in case v1** (`canakit_fan.fitted: false`). If turned on, snap-in holder: 4 clips 12.4 w × 3.2 t, corner holes R2.6, centred over the SoC; red → pin 4 (5 V), black → pin 6 |
 | Screen | Waveshare 2inch LCD Module, ST7789V, 240×320 IPS, SPI | PCB 1.4 thick, glass 44.0 wide, right-aligned 4.8 from the right edge; corner screw heads 2.8 above the PCB; hex standoffs 2.8 across flats, ~8 long (assumed 5-10) |
 | Button | DIYables Button Module (red, from a 5-pack) | cap 5.4 × 5.4 square; panel hole 5.4 square; **PCB bottom → cap base 6.9** (critical); 13.9 total |
 | Mic | Kinobo Mini USB Microphone | USB audio class, plug and play, lower USB 2.0 port |
@@ -75,7 +75,7 @@ Not yet bought: USB 3 SSD (256 GB), Geekworm X728 UPS HAT + 2× branded 18650 (b
 - **Screen mount:** the four hex standoffs drop into hex sockets (3.0 across flats = 2.8 + clearance) so they can't spin, and the screen screws into them. Current implementation: a separate `screen_retainer` plate with the hex sockets, screwed to two heat-set bosses in the lid. Joseph may prefer the sockets molded into the lid. Ask before changing the concept.
 - **Button:** only the cap sticks out. Hole is 5.4 × 5.4 square so the cap passes through and snaps onto the switch stem. PCB bottom sits 6.9 below the outer face, so the cap base is flush with the face.
 - **Pi:** standard Pi 4 port cutouts (official mechanical drawing). Tray pocket 93.7 × 62.7. One integrated bottom shell (no separate base plate) unless Joseph asks otherwise.
-- **Fan holder:** a copy of the CanaKit lid's snap-in mount, centred over the SoC.
+- **Fan:** none in v1 (Joseph, 2026-12-04). The lid has a round-hole vent grille over the SoC and nothing else there. `canakit_fan.fitted: true` in the YAML brings back the holder: a copy of the CanaKit lid's snap-in mount, centred over the SoC.
 
 ## Current state
 
@@ -87,13 +87,13 @@ Not yet bought: USB 3 SSD (256 GB), Geekworm X728 UPS HAT + 2× branded 18650 (b
   - `brains.plain()` strips the markdown from passages before they reach the screen or the prompt.
   - Search never downloads: the query model loads from `data/embed_model` only, else keyword-only with a warning. A missing `field_archive.db` is an error in sim and a "No library" screen on the device.
   - Tests: `cd software && python3 -m unittest discover tests` (63 tests, ~4 s, laptop). They cover the state machine, the recorder (fake `arecord`), the llama-server client (a local HTTP stand-in, HTTP/1.0 and chunked) and search on a 3-entry DB. Nothing in them touches real hardware, whisper or a real llama-server.
-- **CAD:** `hardware/cad/case.py` builds all parts without errors (CadQuery 2.x). Outer size ≈ 134.5 × 67.5 × 38 mm (v1, USB-C powered). Known warning: with the assumed glass thickness (2.4) the screen's corner screw heads (2.8) reach the face, so they get through-holes. That resolves once Joseph measures the glass thickness. Many positions are still `assumed`. See `docs/OPEN_QUESTIONS.md`.
+- **CAD:** `hardware/cad/case.py` builds all parts without errors (CadQuery 2.x). Outer size ≈ 134.5 × 67.5 × 38 mm (v1, USB-C powered). Known warning: with the assumed glass thickness (2.4) the screen's corner screw heads (2.8) reach the face, so they get through-holes. That resolves once Joseph measures the glass thickness. No fan holder since 2026-12-04, and cooling without the fan is untested (`docs/OPEN_QUESTIONS.md` #22). The screen has not moved, so the left 52 mm of the lid holds only the vent grille (#23). Many positions are still `assumed`. See `docs/OPEN_QUESTIONS.md`. `render_preview.py` draws with VTK (installed with CadQuery); its `assembled` view is the closed case with stand-ins for the glass and the button cap.
 
 ## Suggested next tasks (in order)
 
-1. Fold Joseph's remaining measurements into `dimensions.yaml` (glass height/offsets/thickness, screen hole spacing, hex length, screw thread, Pi height with fan, fan thickness, button PCB size + stem position, SoC centre). Re-run `python3 hardware/cad/case.py --check`.
+1. Fold Joseph's remaining measurements into `dimensions.yaml` (glass height/offsets/thickness, screen hole spacing, hex length, screw thread, button PCB size + stem position, SoC centre). Re-run `python3 hardware/cad/case.py --check`.
 2. Print the coupons first: `coupon_button` (5.2/5.4/5.6 holes, notch count = size), `coupon_hex` (2.9/3.0/3.1 sockets), `coupon_screen` (glass flush fit). Update the YAML with whichever fits.
-3. Pi bring-up in order: `setup_pi.sh` → `test_display.py` → `test_button.py` → `test_mic.sh` → `bench_llm.sh` (pick the model) → `install_services.sh ~/models/<model>.gguf`.
+3. Pi bring-up in order: `setup_pi.sh` → `test_display.py` → `test_button.py` → `test_mic.sh` → `bench_llm.sh` (pick the model) → `install_services.sh ~/models/<model>.gguf`. Then the thermal check (ASSEMBLY.md step 7), which decides whether the fan stays out.
 4. On the Pi: time hybrid search and check its RAM (371 MB on the Mac, against the ~0.3 GB budgeted), and run `python3 data/eval_search.py` there: the query model is quantized, so confirm the Pi scores the same as the Mac (96 / 122). If it is too slow or too big, delete `data/embeddings.f16.npy` and search falls back to keywords.
 5. Software polish: battery/clock indicator, `base.en` vs `tiny.en` accuracy check, answer TTS (Piper) optional, Kiwix browse mode over the Pi's own hotspot.
 6. Case v2: Geekworm X728 + 2× 18650 bay, low-battery clean shutdown.
@@ -102,7 +102,7 @@ Not yet bought: USB 3 SSD (256 GB), Geekworm X728 UPS HAT + 2× branded 18650 (b
 
 ```bash
 # CAD
-pip install cadquery pyyaml numpy-stl matplotlib
+pip install cadquery pyyaml
 python3 hardware/cad/case.py              # all parts -> hardware/cad/out/
 python3 hardware/cad/case.py --check      # dimensions report + warnings only
 python3 hardware/cad/render_preview.py    # PNG previews

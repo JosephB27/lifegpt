@@ -200,6 +200,8 @@ btn.when_released = released
 
 **Fan holder design (copying the CanaKit lid's snap-in mount)**
 
+> 2026-12-04: case v1 is modelled without the fan (`canakit_fan.fitted: false` in `hardware/dimensions.yaml`). The lid keeps the round-hole grille over the SoC as a vent. Setting it to `true` brings back the holder described here.
+
 1. **Border frame** around the full 29.8 mm fan, with ~0.2 mm clearance per side (31.0 mm inner opening is a good start; measure your fan's corner posts).
 2. **Four snap clips,** one centred on each side of the frame: **12.4 mm wide × 3.2 mm thick**, with a small hinge/hook lip on the inside that catches the fan's edge. Print the lid so the clips stand vertically (layer lines along their length) or they'll snap off.
 3. **Four corner holes, ~2.6 mm radius (Ø5.2 mm),** that the fan's corner posts drop into.
@@ -273,7 +275,7 @@ Prices are rough USD ranges, not quotes.
 |---|---|---|---|---|
 | Computer | Raspberry Pi 4 Model B, 4 GB | Already owned. Enough RAM for a 0.5B–1B model plus speech and search. | — | have |
 | Cables | Dupont jumpers, USB-C power | Already owned. | — | have |
-| Cooling | Fan + heatsink (from the kit, or a low-profile fan heatsink) | LLM inference pins all 4 cores. Without a fan the Pi throttles mid-answer. | $0–10 | kit? |
+| Cooling | Fan + heatsink (from the kit, or a low-profile fan heatsink) | LLM inference pins all 4 cores. Without a fan the Pi is expected to throttle mid-answer. Case v1 leaves the fan out anyway (2026-12-04), so this gets tested on the Pi. | $0–10 | kit? |
 | Storage | 256 GB USB 3 SSD, boot from it | Faster model loads than microSD, survives power loss better, room for Kiwix libraries. Use the kit's SD card for bench testing. | $30–50 | buy |
 | Power | Geekworm X728 UPS HAT (or Waveshare UPS HAT) | Runs from 18650 cells, charges while plugged in, safe shutdown on low battery, battery level over I2C, and a real-time clock. | $35–55 | buy |
 | Cells | 2× branded 18650 (Samsung 25R, LG HG2, Panasonic NCR18650B) | Matched, known-good cells. No-name cells are the one real fire risk in this build. | $12–20 | buy |
@@ -503,7 +505,7 @@ Enable SPI with `sudo raspi-config` → Interface Options → SPI, then reboot. 
 |---|---|
 | Model invents an answer | Sources and warnings always on screen, strict prompt, "Not in the library" fallback. Never trust it alone for doses, plant ID, or anything you'd eat. |
 | Answers feel slow | Sources-first UI, short answers, cached system prompt, 0.5B fast mode |
-| Thermal throttling | Fan + vents; test inside the closed case (`vcgencmd measure_temp`) |
+| Thermal throttling | Heatsink + vents, no fan in case v1; test inside the closed case (`vcgencmd measure_temp`). The fan holder is one YAML switch away (`canakit_fan.fitted`) |
 | Storage corruption | Boot from SSD, read-only root, clean low-battery shutdown |
 | Mishears you | Push-to-talk, foam on the mic, domain word list, `base.en` |
 | Battery safety | Branded cells, a battery door, nothing pressing on the cells |
