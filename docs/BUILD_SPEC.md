@@ -187,6 +187,7 @@ btn.when_released = released
 2. **Hole:** 5.4 × 5.4 mm square, aligned with the switch stem. Test-print a small coupon first, and go up to 5.6 mm if the cap rubs. A pressed button must never bind on the hole edge.
 3. **Wall position:** set it from the 6.9 mm measurement. The board mounts behind the wall so the cap's base lands at or just above the outer face. Leave room for the button's press travel (~0.3–0.5 mm, confirm by feel) so a pressed cap doesn't bottom out on the case before the switch clicks.
 4. **Mounting:** the PCB is held from behind (printed ledge or clips, or M2 screws if it has holes), so it can't push back when pressed. Leave ~14 mm behind the header pins for the Dupont plugs.
+5. **Which wall (2026-12-04):** a side wall, like a walkie-talkie's talk button, not the top face. Rules 1–4 apply to that wall.
 
 **Raspberry Pi 4 + CanaKit fan**
 
@@ -439,7 +440,7 @@ Landscape "field brick", roughly **150 × 90 × 50 mm**. The Pi and battery HAT 
 
 **Layout**
 - Screen window ~41 × 31 mm (landscape active area 40.8 × 30.6 mm) behind 1 mm clear acrylic or clear PETG, recessed 1–2 mm. Module footprint 58 × 35 mm.
-- Talk button (red) to the right of the screen, where your thumb lands. Mic grille next to it, with the Kinobo's USB port behind it.
+- Talk button (red) on the side, push-to-talk style (changed 2026-12-04; before: on the top face, right of the screen). Mic grille on the front wall, with the Kinobo's USB port behind it.
 - USB-C charge port, one USB-A, and a recessed power switch on one end
 - Battery door with a captive screw (cells must be swappable, never sealed in)
 - Strap or lanyard points on two corners

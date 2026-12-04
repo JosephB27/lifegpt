@@ -3,11 +3,13 @@
 lifegpt case v1, parametric CadQuery model.
 
 Reads every dimension from ../dimensions.yaml and writes STL + STEP files to ./out/:
-  bottom_shell      Pi tray, standoffs, port openings, mic grille, vents, lid-screw bosses
-  lid               top face: screen window (glass flush), vent over the SoC, button hole + rails
+  bottom_shell      Pi tray, standoffs, port openings, mic grille, vents, lid-screw bosses,
+                    side button: notch in the wall's top edge + two grooved posts for its PCB
+  lid               top face: screen window (glass flush), vent over the SoC, hold-down rib for the button
                     (+ the snap-in fan holder when canakit_fan.fitted is true)
   screen_retainer   clamp plate with hex sockets for the screen's standoffs
-  coupon_button     test plate: button holes 5.2 / 5.4 / 5.6
+  coupon_button     test strip of wall: button notches 5.2 / 5.4 / 5.6
+  coupon_button_mount  the piece of the shell that holds the button (PCB drop-in, cap flush)
   coupon_hex        test plate: hex sockets 2.9 / 3.0 / 3.1 across flats
   coupon_screen     test cut of the lid skin around the screen (window, rim, screw-head relief)
 
@@ -56,6 +58,7 @@ PI_HOLES = v(PI["mount_holes_xy"])
 STANDOFF_H, STANDOFF_OD = v(PI["standoff_height"]), v(PI["standoff_od"])
 INSERT_HOLE_D, INSERT_DEPTH = 3.8, 4.5          # M2.5 heat-set insert pocket
 USB_TOP = v(PI["usb_stack_top_z"])
+GPIO_TOP, GPIO_HDR, JACK_OVERHANG = v(PI["gpio_header_top_z"]), PI["gpio_header"], v(PI["connector_overhang"])
 SOC = v(PI["soc_center_xy"])
 TRAY_L, TRAY_W = v(PI["tray_pocket"]["length"]), v(PI["tray_pocket"]["width"])
 MX, MY = (TRAY_L - PI_L) / 2, (TRAY_W - PI_W) / 2
@@ -91,7 +94,11 @@ BTN_CAP_BASE = v(B["pcb_bottom_to_cap_base"])
 BTN_TRAVEL = v(B["press_travel"])
 BTN_L, BTN_W, BTN_T = v(B["pcb_length"]), v(B["pcb_width"]), v(B["pcb_thickness"])
 BTN_SW_TOP = v(B["switch_body_top_from_pcb_bottom"])
+BTN_BODY = v(B["switch_body_size"])
 BTN_STEM = v(B["stem_offset_xy"])
+BTN_HDR_W, BTN_HDR_SIDE = v(B["header_width"]), v(B["header_side"])
+BTN_PLUG, BTN_PLUG_T = v(B["header_plug_clearance"]), v(B["header_plug_thickness"])
+MIC = D["mic"]
 
 C = D["case_v1"]
 WALL, FLOOR, SKIN = v(C["wall"]), v(C["floor"]), v(C["top_skin"])
@@ -101,8 +108,11 @@ SPLIT = v(C["split_z"])
 LIP = v(C["lid_lip"])
 LAY = C["layout_top_face"]
 SCR_O = v(LAY["screen_pcb_origin_xy"])
-BTN_XY = v(LAY["button_stem_xy"])
-BTN_ROT = v(LAY["button_pcb_rotation"])
+BM = C["button_mount"]
+BTN_WALL, BTN_ALONG, BTN_FLIP = v(BM["wall"]), v(BM["along"]), v(BM["flip"])
+POST_T, POST_GRIP, POST_LIP = v(BM["post_wall"]), v(BM["post_grip"]), v(BM["post_lip"])
+SW_GAP, SW_MARGIN = v(BM["switch_clearance"]), v(BM["switch_margin"])
+RIB_W, RIB_GAP = v(BM["hold_down"])
 GRILLE = C["mic_grille"]
 SSD = C["ssd_cable_slot"]
 
@@ -125,6 +135,17 @@ Z_SPCB_FRONT = TOP - G_T                          # screen PCB front face
 Z_SPCB_BACK = Z_SPCB_FRONT - S_T
 Z_RET_TOP = Z_SPCB_BACK - HEX_L + SOCK_DEPTH
 Z_RET_BOT = Z_RET_TOP - RETAINER_T
+
+# side button, in its own frame: u along the wall (0 = stem, header end at +u), d = depth in from the wall's
+# outer face, z as everywhere else. The cap base is flush with the outer face, so the PCB bottom is at d = 6.9
+BTN_Z = SPLIT - BTN_HOLE / 2                      # stem centre: the hole is a notch in the shell wall's top edge
+BTN_D_TOP, BTN_D_BOT = BTN_CAP_BASE - BTN_T, BTN_CAP_BASE     # PCB switch face (toward the wall), solder face
+BTN_WALL_T = min(WALL, BTN_CAP_BASE - BTN_SW_TOP - SW_GAP)    # wall left in front of the switch body
+BTN_SEAT = BTN_Z - BTN_STEM[1]                    # PCB lower edge, resting on the bottom of the post grooves
+BTN_PCB_TOP = BTN_SEAT + BTN_W
+BTN_U0, BTN_U1 = -BTN_STEM[0], BTN_L - BTN_STEM[0]
+BTN_GRIP_Z = (BTN_W - BTN_HDR_W) / 2 - 0.6        # the header-end post only reaches up to just under the plug
+LIP_IN = FIT + LIP                                # inner face of the lid's alignment lip, measured from the wall
 
 
 def rbox(x0, y0, z0, x1, y1, z1, r=0.0):
@@ -149,6 +170,32 @@ def outer_xy(extra=0.0):
 
 
 CORNER_BOSSES = [(IX0 + 3.5, IY0 + 3.5), (IX1 - 3.5, IY0 + 3.5), (IX0 + 3.5, IY1 - 3.5), (IX1 - 3.5, IY1 - 3.5)]
+
+
+def wall_frame():
+    """(rotation about Z, origin x, origin y) that puts the button frame on the chosen wall."""
+    x0, y0, x1, y1 = outer_xy()
+    return {"front": (0, BTN_ALONG, y0), "right": (90, x1, BTN_ALONG),
+            "back": (180, BTN_ALONG, y1), "left": (270, x0, BTN_ALONG)}[BTN_WALL]
+
+
+def on_wall(solid):
+    """Button frame (x = u, y = d) -> case frame."""
+    ang, ox, oy = wall_frame()
+    if BTN_FLIP:
+        solid = solid.mirror("YZ")
+    return solid.rotate((0, 0, 0), (0, 0, 1), ang).translate((ox, oy, 0))
+
+
+def wall_box(u0, d0, z0, u1, d1, z1):
+    """The same mapping for a box. Returns (x0, y0, z0, x1, y1, z1) in the case frame."""
+    ang, ox, oy = wall_frame()
+    if BTN_FLIP:
+        u0, u1 = -u1, -u0
+    c, s = round(math.cos(math.radians(ang))), round(math.sin(math.radians(ang)))
+    xs = [ox + u * c - d * s for u in (u0, u1) for d in (d0, d1)]
+    ys = [oy + u * s + d * c for u in (u0, u1) for d in (d0, d1)]
+    return min(xs), min(ys), z0, max(xs), max(ys), z1
 
 
 # ---------------------------------------------------------------- bottom shell
@@ -196,7 +243,69 @@ def bottom_shell():
     for i in range(6):
         for j in range(4):
             shell = shell.cut(rbox(12 + i * 10, 12 + j * 9, ZF - 1, 18 + i * 10, 15 + j * 9, Z_FLOOR_TOP + 1, 0))
-    return shell
+    return button_shell(shell)
+
+
+def button_shell(shell):
+    """Side button, push-to-talk style. The PCB stands parallel to the wall, switch side out, and drops from above
+    into two grooved posts while the stem drops into an open notch. The lid's edge closes the notch into the
+    square hole. A press pushes the PCB onto the lips behind it."""
+    h = BTN_HOLE / 2
+    cut = rbox(-h, -0.1, SPLIT - BTN_HOLE, h, WALL + 0.1, SPLIT + 0.1)
+    if BTN_WALL_T < WALL:                             # the switch body stands into the wall: thin it there
+        m = BTN_BODY / 2 + SW_MARGIN
+        cut = cut.union(rbox(-m, BTN_WALL_T, BTN_Z - m, m, WALL + 0.1, SPLIT + 0.1))
+
+    g0, g1 = BTN_D_TOP - PRESS, BTN_D_BOT + PRESS     # groove for the PCB's thickness
+    d_back = g1 + POST_LIP
+    # far end: a channel the full height of the PCB. Header end: only the corner below the plug
+    far = rbox(BTN_U0 - FIT - POST_T, WALL - 0.01, Z_FLOOR_TOP - 0.01, BTN_U0 - FIT + POST_GRIP, d_back, BTN_PCB_TOP)
+    far = far.cut(rbox(BTN_U0 - FIT, g0, BTN_SEAT, BTN_U0 + POST_GRIP + 1, g1, BTN_PCB_TOP + 1))
+    near_top = BTN_SEAT + BTN_GRIP_Z
+    near = rbox(BTN_U1 + FIT - POST_GRIP, WALL - 0.01, Z_FLOOR_TOP - 0.01, BTN_U1 + FIT + POST_T, d_back, near_top)
+    near = near.cut(rbox(BTN_U1 - POST_GRIP - 1, g0, BTN_SEAT, BTN_U1 + FIT, g1, near_top + 1))
+    posts = far.union(near)
+    # above the split the posts stand clear of the lid wall
+    posts = posts.cut(rbox(BTN_U0 - 5, 0, SPLIT, BTN_U1 + 5, WALL + FIT, BTN_PCB_TOP + 1))
+    return shell.cut(on_wall(cut)).union(on_wall(posts))
+
+
+def button_fit():
+    """Number checks for the side button: wall left in front of the switch, and whether the PCB, its posts, the
+    plug or the lid rib share space with anything else in the case."""
+    if BTN_WALL_T < 1.0:
+        warn(f"Wall in front of the button switch is only {BTN_WALL_T:.2f} mm. Check switch_body_top_from_pcb_bottom.")
+    if BTN_GRIP_Z < 1.5:
+        warn(f"Button: only {BTN_GRIP_Z:.1f} mm of PCB edge beside the header for the post to hold.")
+    if BTN_SEAT < Z_FLOOR_TOP:
+        warn(f"Button PCB lower edge ({BTN_SEAT:.1f}) is below the floor ({Z_FLOOR_TOP}).")
+    d_back = BTN_D_BOT + PRESS + POST_LIP
+    plug_d = (BTN_D_TOP - BTN_PLUG_T, BTN_D_TOP) if BTN_HDR_SIDE == "front" else (BTN_D_BOT, BTN_D_BOT + BTN_PLUG_T)
+    mine = {
+        "button PCB and posts": wall_box(BTN_U0 - FIT - POST_T, WALL, Z_FLOOR_TOP, BTN_U1 + FIT + POST_T, d_back, BTN_PCB_TOP),
+        "button plug": wall_box(BTN_U1, plug_d[0], BTN_Z - BTN_HDR_W / 2, BTN_U1 + BTN_PLUG, plug_d[1], BTN_Z + BTN_HDR_W / 2),
+        "button hold-down rib": wall_box(-RIB_W / 2, WALL, BTN_PCB_TOP + RIB_GAP, RIB_W / 2, BTN_D_BOT + 0.5, Z_SKIN_BOT),
+    }
+    ox, oy = SCR_O
+    rim = FIT + 1.2
+    (gx, gy), (gl, gw) = GPIO_HDR["center_xy"], GPIO_HDR["size"]
+    mic_y, (mic_w, _, _) = PI["ports"]["usb2_stack"]["center_y"], v(MIC["body"])
+    mic_x1 = PI_L + JACK_OVERHANG + v(MIC["protrusion_from_port_face"])
+    others = {
+        "the Pi and its connectors": (0, 0, 0, PI_L + JACK_OVERHANG, PI_W, USB_TOP),
+        "the plugs on the GPIO header": (gx - gl / 2, gy - gw / 2, 0, gx + gl / 2, gy + gw / 2, GPIO_TOP + BTN_PLUG),
+        "the mic": (PI_L, mic_y - mic_w / 2, 0, mic_x1, mic_y + mic_w / 2, USB_TOP),
+        "the SSD plug and cable": (PI_L, SSD["center_y"] - SSD["w"] / 2, 0, IX1, SSD["center_y"] + SSD["w"] / 2, USB_TOP),
+        "the screen": (ox - rim, oy - rim, Z_RET_BOT, ox + S_L + rim, oy + S_W + rim, TOP),
+        "the screen retainer tabs": (ox + S_L / 2 - 6, oy - rim - 9, Z_RET_BOT, ox + S_L / 2 + 6, oy + S_W + rim + 9, Z_SKIN_BOT),
+    }
+    for i, (bx, by) in enumerate(CORNER_BOSSES):
+        others[f"corner boss {i + 1}"] = (bx - 3.5, by - 3.5, Z_FLOOR_TOP, bx + 3.5, by + 3.5, TOP)
+    for mname, a in mine.items():
+        for oname, b in others.items():
+            if all(a[k] < b[k + 3] and b[k] < a[k + 3] for k in range(3)):
+                warn(f"Side button: the {mname} and {oname} share space ({BTN_WALL} wall, along = {BTN_ALONG}). "
+                     f"Move button_mount.along, flip it, or pick another wall.")
 
 
 # ---------------------------------------------------------------- lid parts
@@ -292,41 +401,30 @@ def screen_pocket(lid):
     return lid
 
 
-def button_mount(lid):
-    bx, by = BTN_XY
-    hole = BTN_HOLE
-    lid = lid.cut(rbox(bx - hole / 2, by - hole / 2, Z_SKIN_BOT - 0.5, bx + hole / 2, by + hole / 2, TOP + 0.1, 0))
-
-    z_pcb_bot = TOP - BTN_CAP_BASE               # cap base flush with the outer face
-    z_pcb_top = z_pcb_bot + BTN_T
-    z_sw_top = z_pcb_bot + BTN_SW_TOP
-    local_skin_bot = min(Z_SKIN_BOT, z_sw_top + 0.3)
-    if local_skin_bot < Z_SKIN_BOT:
-        lid = lid.cut(rbox(bx - 4.0, by - 4.0, local_skin_bot - 0.01, bx + 4.0, by + 4.0, Z_SKIN_BOT + 0.01, 0))
-    local_skin = TOP - local_skin_bot
-    if local_skin < 1.0:
-        warn(f"Skin over the button is only {local_skin:.2f} mm. Check switch_body_top_from_pcb_bottom.")
-
-    # slide-in rails holding the PCB from below (press force pushes the PCB down onto the ledges)
-    # PCB-local frame: x along length, y along width, stem at BTN_STEM
-    L, W = BTN_L + 2 * FIT, BTN_W + 2 * FIT
-    rail_t, ledge = 1.6, 1.2
-    sx, sy = BTN_STEM
-    blk = rbox(-FIT, -FIT - rail_t, z_pcb_bot - ledge, L - FIT, W - FIT + rail_t, local_skin_bot + 0.01, 0)
-    blk = blk.cut(rbox(-FIT - 1, -FIT, z_pcb_bot - 0.1, L + 1, W - FIT, z_pcb_top + 0.1, 0))          # PCB slot
-    blk = blk.cut(rbox(-FIT - 1, -FIT, z_pcb_top, L + 1, W - FIT, local_skin_bot + 1, 0))            # parts space
-    blk = blk.cut(rbox(-FIT - 1, -FIT + ledge, z_pcb_bot - ledge - 1, L + 1, W - FIT - ledge, z_pcb_bot, 0))  # solder side
-    blk = blk.translate((-sx, -sy, 0)).rotate((0, 0, 0), (0, 0, 1), BTN_ROT).translate((bx, by, 0))
-    return lid.union(blk)
+def button_lid(lid):
+    """The lid's side of the button: room for the top of the switch body, a gap in the alignment lip where the
+    posts, PCB and plug come up past the split, and a rib that holds the PCB down in its posts."""
+    cut = rbox(BTN_U0 - FIT - POST_T - 1, WALL, SPLIT - 2.5, BTN_U1 + BTN_PLUG + 1, WALL + LIP_IN + 0.2,
+               SPLIT + 1.0 + LIP_IN + 0.1)
+    m = BTN_BODY / 2 + SW_MARGIN
+    if BTN_WALL_T < WALL and BTN_Z + m > SPLIT:
+        cut = cut.union(rbox(-m, BTN_WALL_T, SPLIT - 0.1, m, WALL + 0.1, BTN_Z + m))
+    rib = rbox(-RIB_W / 2, WALL - 0.01, BTN_PCB_TOP + RIB_GAP, RIB_W / 2, BTN_D_BOT + 0.5, Z_SKIN_BOT + 0.01)
+    return lid.cut(on_wall(cut)).union(on_wall(rib))
 
 
 def lid():
     x0, y0, x1, y1 = outer_xy()
     body = rbox(x0, y0, SPLIT, x1, y1, TOP, CR)
     body = body.cut(rbox(IX0, IY0, SPLIT - 1, IX1, IY1, Z_SKIN_BOT, max(CR - WALL, 0.5)))
-    # alignment lip that drops into the shell
+    # alignment lip that drops into the shell. Above the split it runs up the inside of the wall and tapers out
+    # at 45 degrees: that root is what joins it to the lid, and it prints face-down without support
     lip = rbox(IX0 + FIT, IY0 + FIT, SPLIT - 2.0, IX1 - FIT, IY1 - FIT, SPLIT + 0.01, max(CR - WALL - FIT, 0.5))
-    lip = lip.cut(rbox(IX0 + FIT + LIP, IY0 + FIT + LIP, SPLIT - 3, IX1 - FIT - LIP, IY1 - FIT - LIP, SPLIT + 1, 0.5))
+    lip = lip.union(rbox(IX0 - 0.01, IY0 - 0.01, SPLIT, IX1 + 0.01, IY1 + 0.01, SPLIT + 1.0 + LIP_IN, max(CR - WALL, 0.5)))
+    lip = lip.cut(rbox(IX0 + LIP_IN, IY0 + LIP_IN, SPLIT - 3, IX1 - LIP_IN, IY1 - LIP_IN, SPLIT + 1.01, 0.5))
+    a, b = IX1 - IX0 - 2 * LIP_IN, IY1 - IY0 - 2 * LIP_IN
+    taper = cq.Workplane("XY").rect(a, b).workplane(offset=LIP_IN).rect(a + 2 * LIP_IN + 0.1, b + 2 * LIP_IN + 0.1).loft()
+    lip = lip.cut(taper.translate(((IX0 + IX1) / 2, (IY0 + IY1) / 2, SPLIT + 1.0)))
     body = body.union(lip)
     # corner columns for the lid screws (clearance hole + counterbore from the top)
     for bx, by in CORNER_BOSSES:
@@ -340,9 +438,7 @@ def lid():
     if FAN_FITTED:
         body = fan_holder(body)
     body = screen_pocket(body)
-    body = button_mount(body)
-    # front-wall cutouts that cross the split line
-    return body
+    return button_lid(body)
 
 
 def screen_retainer():
@@ -371,13 +467,21 @@ def screen_retainer():
 
 # ---------------------------------------------------------------- coupons
 def coupon_button():
-    plate = rbox(0, 0, 0, 36, 14, SKIN, 1.0)
+    """A strip of wall on a foot, printed standing like the real wall, with three open-top notches."""
+    t, top, foot = BTN_WALL_T, 12.0, 8.0
+    strip = rbox(0, 0, 0, 36, foot, 1.6, 1.0).union(rbox(0, 0, 0, 36, t, top))
     for i, s in enumerate((5.2, 5.4, 5.6)):
         cx = 7 + i * 11
-        plate = plate.cut(rbox(cx - s / 2, 7 - s / 2, -0.1, cx + s / 2, 7 + s / 2, SKIN + 0.1, 0))
-        for k in range(i + 1):  # notch count = which size
-            plate = plate.cut(rbox(cx - 3 + k * 2, -0.1, -0.1, cx - 2.2 + k * 2, 1.2, SKIN + 0.1, 0))
-    return plate
+        strip = strip.cut(rbox(cx - s / 2, -0.1, top - BTN_HOLE, cx + s / 2, t + 0.1, top + 0.1))
+        for k in range(i + 1):  # marks on the foot: count = which size
+            strip = strip.cut(rbox(cx - 3 + k * 2, foot - 1.2, -0.1, cx - 2.2 + k * 2, foot + 0.1, 1.7))
+    return strip
+
+
+def coupon_button_mount():
+    """The piece of the shell that holds the button: drop the PCB in, push the cap on, check it sits flush and clicks."""
+    cut = wall_box(BTN_U0 - 6, -1, ZF - 1, BTN_U1 + 6, BTN_D_BOT + POST_LIP + 4, BTN_PCB_TOP + 1)
+    return bottom_shell().intersect(rbox(*cut))
 
 
 def coupon_hex():
@@ -404,6 +508,7 @@ PARTS = {
     "lid": lid,
     "screen_retainer": screen_retainer,
     "coupon_button": coupon_button,
+    "coupon_button_mount": coupon_button_mount,
     "coupon_hex": coupon_hex,
     "coupon_screen": coupon_screen,
 }
@@ -418,7 +523,9 @@ def report():
         f"(USB top {USB_TOP}, clearance {Z_RET_BOT - USB_TOP:.2f})",
         f"Screen back parts end at {Z_SPCB_BACK - BACK_PARTS:.2f}; retainer top {Z_RET_TOP:.2f} "
         f"(retainer window clears the socket)",
-        f"Button: PCB bottom {TOP - BTN_CAP_BASE:.2f}, cap base at the face ({TOP}), cap top {TOP + 7.0:.2f}",
+        f"Button: {BTN_WALL} wall, along = {BTN_ALONG}. Hole z {SPLIT - BTN_HOLE:.1f}..{SPLIT:.1f} (stem {BTN_Z:.2f}), "
+        f"PCB z {BTN_SEAT:.1f}..{BTN_PCB_TOP:.1f}, {BTN_D_TOP:.1f}..{BTN_D_BOT:.1f} in from the outer face, "
+        f"{BTN_WALL_T:.1f} of wall in front of the switch, cap stands {v(B['cap_height']):.1f} proud",
         f"Fan frame: {Z_SKIN_BOT - FAN_T - HOOK_H - 0.3:.2f}..{Z_SKIN_BOT:.2f}, centred on SoC {SOC}" if FAN_FITTED
         else f"Fan: not fitted. Vent grille in the lid over the SoC {SOC}",
     ]
@@ -432,6 +539,7 @@ if __name__ == "__main__":
     a = ap.parse_args()
     for line in report():
         print(line)
+    button_fit()
     if a.check:
         lid()
         for w in WARNINGS:

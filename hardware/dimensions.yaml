@@ -43,6 +43,8 @@ raspberry_pi_4:
   usb_stack_top_z: {value: 17.5, status: datasheet, note: "PCB 1.5 + USB stack 16.0"}
   ethernet_top_z: {value: 15.0, status: datasheet, note: "PCB 1.5 + 13.5"}
   gpio_header_top_z: {value: 10.0, status: datasheet, note: "PCB 1.5 + 8.5"}
+  gpio_header: {center_xy: [32.5, 52.5], size: [50.8, 5.1], status: datasheet}
+  connector_overhang: {value: 3.0, status: datasheet, note: "USB / Ethernet jacks past the x = 85 edge (nominal 2.5-3)"}
   soc_center_xy:
     value: [26.0, 31.5]
     status: assumed
@@ -124,9 +126,13 @@ button:
   pcb_width: {value: 15.0, status: assumed, note: "VERIFY"}
   pcb_thickness: {value: 1.6, status: assumed}
   switch_body_top_from_pcb_bottom: {value: 5.1, status: assumed, note: "PCB 1.6 + 6x6 tactile body ~3.5. VERIFY: sets how thin the wall must be locally."}
-  stem_offset_xy: {value: [12.0, 7.5], status: assumed, note: "switch stem centre in PCB-local coords. VERIFY"}
-  header: "3-pin right-angle 2.54 mm: VCC, OUT, GND (check print on board)"
+  switch_body_size: {value: 6.0, status: assumed, note: "6 x 6 tactile switch body. VERIFY"}
+  stem_offset_xy: {value: [12.0, 7.5], status: assumed, note: "switch stem centre in PCB-local coords, x from the end away from the header. VERIFY"}
+  header: "3-pin right-angle 2.54 mm on one short end: VCC, OUT, GND (check print on board)"
+  header_width: {value: 7.62, status: derived, formula: "3 pins x 2.54, centred on the short end. VERIFY the centring"}
+  header_side: {value: front, status: assumed, note: "which face of the PCB the plug lies along: front (switch side) or back. VERIFY with a photo. On the back it runs into the Ethernet jack (case.py --check says so)"}
   header_plug_clearance: {value: 14.0, status: assumed, note: "Dupont housing + bend"}
+  header_plug_thickness: {value: 2.8, status: assumed, note: "Dupont housing 2.54 on a right-angle pin, measured up from the PCB face"}
   design_rule: "Only the cap is visible outside. Cap base sits flush with the outer face."
 
 # ------------------------------------------------------------------
@@ -142,7 +148,7 @@ case_v1:                     # desk/USB-C powered. Battery HAT version = v2 (lat
   floor: {value: 2.0, status: assumed}
   top_skin: {value: 2.0, status: assumed}
   corner_radius: {value: 4.0, status: assumed}
-  port_bay_length: {value: 36.0, status: assumed, note: "space past the Pi's USB end for the mic dongle, SSD cable, button PCB"}
+  port_bay_length: {value: 36.0, status: assumed, note: "space past the Pi's USB end for the mic dongle, SSD cable, button PCB (on the back wall)"}
   split_z: {value: 12.0, status: assumed, note: "height (from Pi PCB bottom) where lid meets shell; below the USB stack top so the stack sits in the shell"}
   top_z: {value: 33.0, status: derived, note: "Pi PCB bottom to lid outer face. Driven by USB stack (17.5) + screen stack (glass + PCB + standoff + retainer) + 1 mm. case.py recomputes and warns if too small."}
   lid_lip: {value: 1.2, status: assumed, note: "alignment lip, lid into shell"}
@@ -150,8 +156,17 @@ case_v1:                     # desk/USB-C powered. Battery HAT version = v2 (lat
   layout_top_face:           # positions in the global XY frame
     soc_vent_center: "= soc_center_xy (the fan holder too, when canakit_fan.fitted)"
     screen_pcb_origin_xy: {value: [46.5, 10.5], status: assumed, note: "lower-left of the screen PCB (landscape, pin strip on the left). Over the USB end + bay. With the fan fitted this keeps 0.8 mm between the screen rim and the fan's +X snap clip (ends x~44.3) so the clip can flex."}
-    button_stem_xy: {value: [116.0, 28.0], status: assumed, note: "right of the screen, under the right thumb"}
-    button_pcb_rotation: {value: 90, status: assumed, note: "PCB long axis along Y so it fits in the bay"}
+  button_mount:              # side button, push-to-talk style (Joseph, 2026-12-04). Before: on the top face, right of the screen
+    wall: {value: back, status: assumed, note: "back = the long wall on the GPIO side: the top edge when you read the screen, the left side when the case stands on its SD-card end. front / left / right also build, and case.py --check lists what the button then runs into"}
+    along: {value: 103.0, status: assumed, note: "stem centre along the wall (global x on the long walls, y on the end walls). In the port bay, between the Ethernet jack and the corner boss: the only 30 mm of that wall with nothing behind it"}
+    z: "= split_z - button.hole_size / 2 (9.3). The hole is a notch in the top edge of the shell wall and the lid closes it, so the PCB drops in from above with the stem already in the notch"
+    flip: {value: false, status: assumed, note: "true turns the PCB end for end. false on the back wall = header end toward the Pi"}
+    post_wall: {value: 1.6, status: assumed, note: "the two grooved posts the PCB drops into"}
+    post_grip: {value: 1.5, status: assumed, note: "how far the posts reach over each short end of the PCB. Needs that much bare board there. VERIFY"}
+    post_lip: {value: 1.4, status: assumed, note: "thickness of the lip behind the PCB that takes the press"}
+    switch_clearance: {value: 0.3, status: assumed, note: "between the switch body and the thinned wall in front of it"}
+    switch_margin: {value: 1.0, status: assumed, note: "the thinned patch is the switch body + this per side"}
+    hold_down: {value: [6.0, 0.3], status: assumed, note: "lid rib over the PCB's top edge: width, gap"}
   mic_grille: {wall: front (y min), x_range: [92, 104], z_range: [3, 13], status: assumed}
   ssd_cable_slot: {wall: right end, center_y: 27.0, w: 12.0, h: 8.0, center_z: 9.0, status: assumed}
   exhaust_vents: {walls: [back], note: "slots on the GPIO side, away from the mic"}
