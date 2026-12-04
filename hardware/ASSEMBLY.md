@@ -17,6 +17,12 @@
 | `screen_retainer` (the screen frame) | hex sockets facing up | Sockets print as clean hexes, and the four spring arms lie flat so their layers run along the arm |
 | coupons | as the part they are cut from: `coupon_screen` and `coupon_snap_lid` face-down, `coupon_usbc`, `coupon_snap_shell`, `coupon_button` and `coupon_button_mount` on their floor / foot, `coupon_hex` flat | Print these first |
 
+## One plate
+
+`hardware/cad/out/lifegpt_case_plate.3mf` holds all 10 parts on one 256 × 256 plate (Joseph's Bambu Lab P1S), already turned the right way up: 225 × 172 mm of the bed, 31.2 tall. It is geometry only, so pick the printer, the filament and a plate PETG sticks to (textured PEI) in Bambu Studio, and set the wall loops to 4 or more. With Bambu Studio's stock 0.20 mm Standard profile (2 walls, 15 % infill, PETG Basic) it slices to 3 h 30 min and 98 g with no warnings; 4–6 walls take longer. `python3 hardware/cad/make_plate.py --only coupons` (or `case`) writes a plate with just those.
+
+Printing everything at once saves a plate change but bets the lid and shell on numbers the coupons are there to test. The order below is the safe one.
+
 ## Print order
 
 1. `coupon_button`: push the button's plunger (cap off) into each slot (marks on the foot: 1 = 8.0, 2 = 8.4, 3 = 8.8). Take the smallest one where it clicks without rubbing, then set `button.hole_size`.

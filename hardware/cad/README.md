@@ -6,6 +6,8 @@ python3 case.py            # -> out/*.stl + out/*.step (+ dimension report and w
 python3 case.py --check    # report + warnings only
 python3 case.py --only lid
 python3 verify_fit.py      # solids: nothing overlaps, the Pi drops in, the frame and the lid click in and are held (~20 s)
+python3 make_plate.py      # -> out/lifegpt_case_plate.3mf: all 10 parts on one 256 x 256 plate (Bambu Lab P1S), each in its
+                           #    print orientation. --only case / coupons, --bed X Y for another printer
 python3 render_preview.py  # -> out/previews/*.png. `assembled` / `upright` = closed case with screen and button stand-ins,
                            #    `power_side` = with the power plug in, `power_port` = the USB-C opening square on
 ```

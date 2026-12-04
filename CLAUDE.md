@@ -31,6 +31,7 @@ hardware/
   ASSEMBLY.md                 print settings, print order, assembly steps
   cad/case.py                 parametric CadQuery model -> out/*.stl, *.step
   cad/verify_fit.py           intersects the parts with each other and with Pi / screen / plug stand-ins, and slides them together
+  cad/make_plate.py           all STLs on one plate, in print orientation -> out/lifegpt_case_plate.3mf (256 x 256, P1S)
   cad/render_preview.py       PNG previews of the STLs (no CAD GUI needed)
   cad/out/                    last generated STL/STEP (regenerate, don't hand-edit)
 software/
@@ -66,6 +67,7 @@ data/
 | Screen | Waveshare 2inch LCD Module, ST7789V, 240×320 IPS, SPI | PCB 58.3 × 35.6 × 1.4, glass 44.0 wide, right-aligned 4.8 from the right edge, 2.9 above the PCB (4.3 from the board's bottom); corner screw heads ~1.4 above the PCB front (Joseph's 2.8 read as from the board's bottom, #1); hex standoffs 2.8 across flats, 5.3 long (9.6 overall − 4.3) |
 | Button | DIYables Button Module (red, from a 5-pack) | board 19.8 × ~12 × 1.4 under a 11.9 square switch (top 4.8 above the PCB bottom), 3.7 stem to 8.8; cap = round head ~13 on a 5.4 × 5.4 square boss; **PCB bottom → cap base 6.9** (critical); 13.9 total; header pins lie 6.0 above the PCB bottom, on the switch side |
 | Mic | Kinobo Mini USB Microphone | USB audio class, plug and play, lower USB 2.0 port |
+| 3D printer | Bambu Lab P1S | 256 × 256 bed, sliced in Bambu Studio. `make_plate.py` lays all parts out for it |
 | Cables | Dupont jumpers, USB-C PSU (CanaKit) | owned. The plug's grip is not measured (#30) |
 | Fasteners | the screen's own 4 screws + 4 hex standoffs | **nothing else**: no heat-set inserts, no other screws (Joseph, 2026-12-04) |
 
@@ -110,6 +112,7 @@ pip install cadquery pyyaml
 python3 hardware/cad/case.py              # all parts -> hardware/cad/out/
 python3 hardware/cad/case.py --check      # dimensions report + warnings only
 python3 hardware/cad/verify_fit.py        # solid check: overlaps, Pi drop-in, frame and lid click in (~20 s). Run after any case change
+python3 hardware/cad/make_plate.py        # one .3mf with every part on a 256 x 256 plate (after case.py)
 python3 hardware/cad/render_preview.py    # PNG previews
 
 # Software on a laptop
