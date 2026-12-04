@@ -356,7 +356,7 @@ pip install fastembed numpy
 python3 build_field_archive.py --out ./out --embed-only   # resumable, writes embeddings.f16.npy (~68 MB)
 ```
 
-Copy `field_archive.db` and `embeddings.f16.npy` into `data/` on the Pi. Search picks the vectors up automatically, as long as the query model (87 MB) is in `data/embed_model/`. `setup_pi.sh` downloads it there; by hand it's `python3 data/search.py --fetch-model`, once, online. Without it, search prints a warning and stays keyword-only. It never downloads anything at runtime.
+`bash data/fetch_data.sh` (run by `setup_pi.sh`) downloads `field_archive.db`, `embeddings.f16.npy` and the query model (87 MB, `data/embed_model/`) from the repo's `data-v1` release, once, online. Search picks the vectors up automatically when all three are in `data/`. Without it, search prints a warning and stays keyword-only. It never downloads anything at runtime.
 
 **Publishing the fork on Hugging Face (optional):**
 

@@ -10,7 +10,7 @@ echo "== apt packages"
 sudo apt-get update
 # libcurl4-openssl-dev: some llama.cpp versions refuse to configure without libcurl headers
 sudo apt-get install -y git cmake build-essential python3-venv python3-dev \
-  python3-lgpio python3-spidev alsa-utils fonts-dejavu-core libopenblas-dev curl libcurl4-openssl-dev
+  python3-lgpio python3-spidev alsa-utils fonts-dejavu-core libopenblas-dev curl libcurl4-openssl-dev gh
 
 echo "== enable SPI (screen)"
 sudo raspi-config nonint do_spi 0
@@ -32,9 +32,9 @@ cmake --build whisper.cpp/build -j4 --target whisper-cli
 bash whisper.cpp/models/download-ggml-model.sh tiny.en
 bash whisper.cpp/models/download-ggml-model.sh base.en   # optional, more accurate
 
-echo "== query-embedding model (87 MB, into data/embed_model, so vector search works offline later)"
-"$REPO/.venv/bin/python" "$REPO/data/search.py" --fetch-model \
-  || echo "!! could not fetch it. Keyword search still works; retry later with: .venv/bin/python data/search.py --fetch-model"
+echo "== library: field_archive.db + embeddings + query model (445 MB into data/, from the data-v1 release)"
+bash "$REPO/data/fetch_data.sh" \
+  || echo "!! could not fetch it. Log in with 'gh auth login', then: bash data/fetch_data.sh"
 
 echo "== models dir"
 mkdir -p "$HOME/models"
@@ -43,8 +43,7 @@ cat <<'MSG'
 Next steps (manual, on purpose):
  1. Download 2-3 candidate GGUF Q4_K_M instruct models (0.5B, 1B, 1.5B class) into ~/models
     from Hugging Face, then benchmark:  bash software/scripts/bench_llm.sh
- 2. Put the library in place:  gunzip -c field_archive.db.gz > data/field_archive.db
-    (optional) copy embeddings.f16.npy into data/ after building it on your laptop
+ 2. If the library step above failed:  gh auth login && bash data/fetch_data.sh
  3. Wire per hardware/WIRING.md, then run the tests in software/scripts/
  4. Install and start both services with the model you picked:
       bash software/scripts/install_services.sh ~/models/<model>.gguf

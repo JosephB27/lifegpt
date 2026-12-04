@@ -48,10 +48,12 @@ data/
   build_field_archive.py      rebuilds field_archive.db from WorldEndArchive V2 parquet (English only)
   search.py                   standalone CLI search. Must stay identical to software/lifegpt/search.py except the HERE line (a test checks)
   eval_search.py              scores search on 60 spoken-style questions (top-1 / top-3). Run before and after any ranking or embedding change
-  embed_model/                query-embedding model, NOT in git (87 MB). `search.py --fetch-model` or setup_pi.sh puts it here.
+  fetch_data.sh               downloads field_archive.db, embeddings.f16.npy and embed_model/ from the `data-v1` GitHub release (needs `gh`, logged in)
+  embed_model/                query-embedding model, NOT in git (87 MB). `fetch_data.sh` puts it here.
   DATASET_CARD.md             Hugging Face dataset card for the fork (CC BY-SA 4.0 + ODbL)
   SOURCES.md                  extra data to add (Tier 1 = index it, Tier 2 = Kiwix browse)
-  field_archive.db            NOT in the zip (289 MB). Joseph has field_archive.db.gz; gunzip it here.
+  field_archive.db            NOT in git (289 MB). `fetch_data.sh` puts it here.
+  embeddings.f16.npy          NOT in git (68 MB). Row i = chunk i+1 of that exact db, so the two travel together in one release.
 ```
 
 ## Hardware (what's owned)
@@ -77,11 +79,11 @@ Not yet bought: USB 3 SSD (256 GB), Geekworm X728 UPS HAT + 2× branded 18650 (b
 
 ## Current state
 
-- **Data:** done. Field Archive = English-only, survival-weighted fork of WorldEndArchive V2: 31,998 entries, 88,509 chunks (~150 words, heading-aware), FTS5 with porter stemming, 35,390 emergency places with lat/lon. Keyword search 4–90 ms. The `keywords` column is empty in every entry, and passages are markdown (`###` headings in 69% of chunks, `- ` bullets in 57%, `**bold**` in 31%). **No embeddings yet. Joseph builds them himself** (`python3 data/build_field_archive.py --out data --embed-only`, all-MiniLM-L6-v2, 384-d, float16). Don't run embedding jobs unless he asks.
+- **Data:** done. Field Archive = English-only, survival-weighted fork of WorldEndArchive V2: 31,998 entries, 88,509 chunks (~150 words, heading-aware), FTS5 with porter stemming, 35,390 emergency places with lat/lon. Keyword search 4–90 ms. The `keywords` column is empty in every entry, and passages are markdown (`###` headings in 69% of chunks, `- ` bullets in 57%, `**bold**` in 31%). Embeddings built 2026-12-04 (all-MiniLM-L6-v2, 384-d, float16, 9.5 min on an M4 Max; rebuild with `python3 data/build_field_archive.py --out data --embed-only`). The db, the embeddings and the query model are assets of the private GitHub release `data-v1`; `bash data/fetch_data.sh` installs all three on a laptop or the Pi. A rebuilt db needs rebuilt embeddings and a new release tag. Don't run embedding jobs unless Joseph asks.
 - **Software:** a working skeleton. `python -m lifegpt --sim` runs the full loop on a laptop (frames → `sim_frames/latest.png`, Enter = press/release, `t` = tap, typed question instead of the mic). Not yet run on the Pi: the ST7789 init, arecord device and whisper paths need hardware verification. On 2026-12-04 the sim ran end to end against the real DB (keyword search, a fake llama-server); real answers from a real model are still unseen.
   - State machine (`app.py`): base `state` (IDLE / TRANSCRIBING / SEARCHING / RESULT / MESSAGE) plus a `listening` flag while the button is down. Pages: `0..n-1` = source cards, `n` = the answer. A source card shows up to 3 warnings and then the whole passage, so it is several screens (`screen`; ~5 per card on the real library) and a tap pages down it before moving to the next card. Sources show first; the answer takes the screen once it is > 40 chars unless the user has tapped. A hold during streaming starts a new `turn`, hangs up on llama-server (`AnswerModel.cancel()`, so the cores are free for whisper) and the old stream stops itself. An answer whose stream breaks before `[DONE]` gets " … [answer cut off]" appended. Presses are ignored only while transcribing/searching.
   - Only the render loop (`App.tick`) talks to the display. Button callbacks change state under `App.lock` and nothing else. Keep it that way: SPI commands from two threads interleave.
-  - Search ranking (`search.py`), keyword side: question words are dropped (a question with nothing else left returns no results), top 40 chunks by bm25 × the chunk's priority, entry score = best chunk + 0.3 × the next two, and the passage shown is the entry's best chunk with those under 40 words marked down. Keyword and vector lists are fused per entry by reciprocal rank. `python3 data/eval_search.py`, keyword only: top-1 54/60, top-3 57/60 (48 and 56 before these rules). The vector side and the fusion are **unmeasured** until embeddings exist; the keyword misses left are vocabulary gaps ("deliver a baby" vs Childbirth) that only vectors can close.
+  - Search ranking (`search.py`), keyword side: question words are dropped (a question with nothing else left returns no results), top 40 chunks by bm25 × the chunk's priority, entry score = best chunk + 0.3 × the next two, and the passage shown is the entry's best chunk with those under 40 words marked down. Keyword and vector lists are fused per entry by reciprocal rank. `python3 data/eval_search.py` (60 questions): keyword only top-1 54, top-3 57 (48 and 56 before these rules); vector only 49 and 58; fused 54 and 58. Eight other fusion weightings all landed within ±1, so it stays equal-weight. Hybrid search on the Mac: 0.25 s to load, ~10 ms a question, 386 MB peak RSS. Not yet timed on the Pi.
   - `brains.plain()` strips the markdown from passages before they reach the screen or the prompt.
   - Search never downloads: the query model loads from `data/embed_model` only, else keyword-only with a warning. A missing `field_archive.db` is an error in sim and a "No library" screen on the device.
   - Tests: `cd software && python3 -m unittest discover tests` (62 tests, ~4 s, laptop). They cover the state machine, the recorder (fake `arecord`), the llama-server client (a local HTTP stand-in, HTTP/1.0 and chunked) and search on a 3-entry DB. Nothing in them touches real hardware, whisper or a real llama-server.
@@ -92,7 +94,7 @@ Not yet bought: USB 3 SSD (256 GB), Geekworm X728 UPS HAT + 2× branded 18650 (b
 1. Fold Joseph's remaining measurements into `dimensions.yaml` (glass height/offsets/thickness, screen hole spacing, hex length, screw thread, Pi height with fan, fan thickness, button PCB size + stem position, SoC centre). Re-run `python3 hardware/cad/case.py --check`.
 2. Print the coupons first: `coupon_button` (5.2/5.4/5.6 holes, notch count = size), `coupon_hex` (2.9/3.0/3.1 sockets), `coupon_screen` (glass flush fit). Update the YAML with whichever fits.
 3. Pi bring-up in order: `setup_pi.sh` → `test_display.py` → `test_button.py` → `test_mic.sh` → `bench_llm.sh` (pick the model) → `install_services.sh ~/models/<model>.gguf`.
-4. After Joseph builds the embeddings: `python3 data/eval_search.py -v` and compare with the keyword-only numbers above; retune the fusion in `search.py` if top-1 does not go up.
+4. On the Pi: time hybrid search and check its RAM (386 MB on the Mac, against the ~0.3 GB budgeted). If it is too slow or too big, delete `data/embeddings.f16.npy` and search falls back to keywords.
 5. Software polish: battery/clock indicator, `base.en` vs `tiny.en` accuracy check, answer TTS (Piper) optional, Kiwix browse mode over the Pi's own hotspot.
 6. Case v2: Geekworm X728 + 2× 18650 bay, low-battery clean shutdown.
 
@@ -106,15 +108,17 @@ python3 hardware/cad/case.py --check      # dimensions report + warnings only
 python3 hardware/cad/render_preview.py    # PNG previews
 
 # Software on a laptop
-pip install pillow numpy pyyaml requests
+pip install pillow numpy pyyaml requests fastembed
+bash data/fetch_data.sh                      # once per machine: library + embeddings + query model (445 MB)
 cd software && python3 -m lifegpt --sim      # needs data/field_archive.db
 cd software && python3 -m unittest discover tests
 
 # Data
 python3 data/search.py "how do I purify creek water"        # needs data/field_archive.db
 python3 data/eval_search.py -v                              # search quality on 60 questions, lists the misses
+python3 data/eval_search.py --keyword-only                  # same, vectors off
 python3 data/search.py --near 49.28,-123.12 --cat hospital
-python3 data/search.py --fetch-model                        # once, online: query-embedding model -> data/embed_model
+python3 data/search.py --fetch-model                        # query model only, from Hugging Face (fetch_data.sh already includes it)
 ```
 
 ## Style

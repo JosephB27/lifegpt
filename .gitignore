@@ -12,6 +12,8 @@ data/field_archive.db
 data/field_archive.db.gz
 data/*.npy
 data/embed_model/
+data/*.tar.gz
+data/SHA256SUMS
 data/wea/
 data/out/
 

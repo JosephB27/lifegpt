@@ -129,6 +129,7 @@ class Vectors(unittest.TestCase):
             hits = fa.search("zzzz qqqq", k=3)                               # no keyword match: vectors only
             self.assertEqual(hits[0]["chunk_id"], 5)
             self.assertEqual(len(hits), 3)
+            self.assertEqual(fa.search("what should I do with it"), [])      # no topic: vectors must not answer either
 
     def test_keyword_and_vector_results_are_fused_per_entry(self):
         with tempfile.TemporaryDirectory() as tmp:
