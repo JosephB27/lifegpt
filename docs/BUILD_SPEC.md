@@ -295,7 +295,7 @@ Prices are rough USD ranges, not quotes.
 | Speech to text | whisper.cpp `tiny.en` (try `base.en`) | Tiny runs ~3× faster than real time on a Pi 4. Base is more accurate and still faster than real time. |
 | Library | **Field Archive** (`field_archive.db`) | See section 6. |
 | Search | SQLite FTS5 + numpy vectors (`search.py`) | Keyword works out of the box. Vectors switch on when `embeddings.f16.npy` is present. |
-| Embeddings | `all-MiniLM-L6-v2` via fastembed (ONNX) | Only needed at query time on the Pi (one short sentence, fast). You build the passage vectors on your laptop. |
+| Embeddings | `BAAI/bge-small-en-v1.5` via fastembed (quantized ONNX) | Only needed at query time on the Pi (one short sentence, fast). You build the passage vectors on your laptop. |
 | App | Python + gpiozero | State machine: `idle → listening → transcribing → searching → sources → writing → done` |
 | Screen UI | Python + Pillow → Waveshare 2" over SPI (`luma.lcd` ST7789 or Waveshare's driver), 320×240 landscape | Draws frames directly: spinner, source titles, word-wrapped auto-scrolling answer. No browser, which saves ~0.5 GB of RAM. |
 | Browse mode | `kiwix-serve` over the Pi's own Wi-Fi hotspot | Read big offline libraries (section 7) from a phone or laptop. |
@@ -356,7 +356,7 @@ pip install fastembed numpy
 python3 build_field_archive.py --out ./out --embed-only   # resumable, writes embeddings.f16.npy (~68 MB)
 ```
 
-`bash data/fetch_data.sh` (run by `setup_pi.sh`) downloads `field_archive.db`, `embeddings.f16.npy` and the query model (87 MB, `data/embed_model/`) from the repo's `data-v1` release, once, online. Search picks the vectors up automatically when all three are in `data/`. Without it, search prints a warning and stays keyword-only. It never downloads anything at runtime.
+`bash data/fetch_data.sh` (run by `setup_pi.sh`) downloads `field_archive.db`, `embeddings.f16.npy` and the query model (64 MB, `data/embed_model/`) from the repo's `data-v2` release, once, online. Search picks the vectors up automatically when all three are in `data/`. Without it, search prints a warning and stays keyword-only. It never downloads anything at runtime.
 
 **Publishing the fork on Hugging Face (optional):**
 

@@ -17,10 +17,10 @@ An offline survival assistant on a Raspberry Pi 4. Hold the button, ask out loud
 **Laptop (no hardware):**
 ```bash
 pip install pillow numpy pyyaml requests fastembed
-bash data/fetch_data.sh              # library + embeddings + query model, 445 MB (needs gh, logged in)
+bash data/fetch_data.sh              # library + embeddings + query model, 421 MB (needs gh, logged in)
 cd software
 python3 -m lifegpt --sim             # frames -> software/sim_frames/latest.png
-python3 -m unittest discover tests   # 62 tests, ~4 s, no hardware or library file needed
+python3 -m unittest discover tests   # 63 tests, ~4 s, no hardware or library file needed
 ```
 In the sim, Enter = press, Enter again = release (then type the question), `t` + Enter = tap. Without a `llama-server` on port 8080 you get sources only.
 

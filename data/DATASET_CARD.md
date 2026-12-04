@@ -59,10 +59,10 @@ Bodies are split on `##` headings. Sections under 120 words merge with their nei
 ```bash
 pip install fastembed numpy
 python3 build_field_archive.py --out ./out --embed-only
-python3 search.py --fetch-model      # once, online: saves the query model (87 MB) in ./embed_model
+python3 search.py --fetch-model      # once, online: saves the query model (64 MB) in ./embed_model
 ```
 
-This writes `embeddings.f16.npy` (88,509 × 384, ~68 MB) using `sentence-transformers/all-MiniLM-L6-v2`, truncated to 256 tokens. It's resumable if interrupted. `search.py` picks it up automatically and fuses keyword and vector results. It only ever loads the query model from `embed_model/` next to the database (never from the network), and falls back to keyword search with a warning if that folder is missing.
+This writes `embeddings.f16.npy` (88,509 × 384, ~68 MB) using `BAAI/bge-small-en-v1.5`, truncated to 256 tokens. Questions get the prefix the model expects (stored in the db's `meta` table as `query_prefix`); passages get none. It's resumable if interrupted. `search.py` picks it up automatically and fuses keyword and vector results. It only ever loads the query model from `embed_model/` next to the database (never from the network), and falls back to keyword search with a warning if that folder is missing.
 
 ## License and attribution
 

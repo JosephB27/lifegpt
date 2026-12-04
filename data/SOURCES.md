@@ -16,7 +16,7 @@ Schema: `entries(id, slug, title, category, kind, summary, warnings JSON, keywor
 
 Rebuild: download `data/en.parquet` and `data/places_en.parquet` from the HF repo into `./wea`, then `python3 build_field_archive.py --src ./wea --out . --profile core` (or `--profile full` for all 60,743 deduped English entries).
 
-Embeddings (Joseph runs these): `python3 build_field_archive.py --out . --embed-only` writes `embeddings.f16.npy`, 88,509 × 384 float16 (~68 MB), all-MiniLM-L6-v2, max 256 tokens, resumable. Text embedded per chunk = `title - section` + (summary, first chunk only) + chunk text. Queries use no prefix.
+Embeddings (Joseph runs these): `python3 build_field_archive.py --out . --embed-only` writes `embeddings.f16.npy`, 88,509 × 384 float16 (~68 MB), BAAI/bge-small-en-v1.5, max 256 tokens, resumable. Text embedded per chunk = `title - section` + (summary, first chunk only) + chunk text. Queries get the bge prefix "Represent this sentence for searching relevant passages: " (`query_prefix` in the db's `meta`).
 
 License: CC BY-SA 4.0 (entries) + ODbL 1.0 (places). Keep attribution.
 

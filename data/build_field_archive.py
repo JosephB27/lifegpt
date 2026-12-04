@@ -20,7 +20,9 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
-EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"  # 6 layers: fast enough to embed queries on a Pi 4
+EMBED_MODEL = "BAAI/bge-small-en-v1.5"  # 384-d, 12 layers, 64 MB quantized ONNX. Best of three on eval_search.py
+# bge wants this in front of the question (not the passages): 93 top-1 with it, 89 without, vectors only
+EMBED_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 EMBED_MAX_TOKENS = 256
 
 # Categories that matter most for a survival device, with a ranking boost
@@ -219,7 +221,7 @@ def build(src, out_dir, profile, do_embed):
         "entries": str(len(sel)), "chunks": str(cid), "places": str(len(prow)),
         "embed_model": EMBED_MODEL,
         "embed_file": "embeddings.f16.npy",
-        "query_prefix": "",
+        "query_prefix": EMBED_QUERY_PREFIX,
         "license": "Entries CC BY-SA 4.0 / public domain (see entries.license); places ODbL 1.0",
     }
     con.executemany("INSERT INTO meta VALUES (?,?)", list(meta.items()))
@@ -269,6 +271,10 @@ def embed(out_dir, batch=32, threads=None):
         print(f"[embed] {done:,}/{len(todo):,}  {rate:.0f}/s  eta {(len(todo) - done) / rate / 60:.1f} min", flush=True)
     np.save(os.path.join(out_dir, "embeddings.f16.npy"), vecs)
     os.remove(part_path)
+    # search loads whichever model the db names, so a re-embed with a new EMBED_MODEL has to say so here
+    con.executemany("INSERT OR REPLACE INTO meta VALUES (?,?)",
+                    [("embed_model", EMBED_MODEL), ("query_prefix", EMBED_QUERY_PREFIX)])
+    con.commit()
     print("[done] embeddings", flush=True)
 
 

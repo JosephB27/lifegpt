@@ -13,7 +13,7 @@ import argparse, json, math, os, re, sqlite3, sys, time
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"  # same as build_field_archive.py
+EMBED_MODEL = "BAAI/bge-small-en-v1.5"  # same as build_field_archive.py; the db's meta table is what search reads
 # question words carry no topic and match half the library ("for": 53,706 of 88,509 chunks)
 STOPWORDS = frozenset("""a about am an and any are as at be been but by can could did do does for from get had
 has have how i if in into is it its me my of on or our should so some than that the their them then there these
@@ -99,9 +99,11 @@ class FieldArchive:
         if not self._terms(q):  # "what should I do": no topic. Keywords would match on "should", and vectors
             return []           # always return their nearest 3, so either way it is three random cards
         score, passage = {}, {}
-        for lst in (self._fts(q, pool), self._vec_entries(q, pool)):  # reciprocal rank fusion, per entry
+        # reciprocal rank fusion, per entry. Vectors count 1.5x: a question that describes the situation
+        # ("blood is spurting out of his leg") shares few words with the right entry. See eval_search.py HARD
+        for w, lst in ((1.0, self._fts(q, pool)), (1.5, self._vec_entries(q, pool))):
             for rank, (eid, cid) in enumerate(lst):
-                score[eid] = score.get(eid, 0) + 1.0 / (60 + rank)
+                score[eid] = score.get(eid, 0) + w / (20 + rank)
                 passage.setdefault(eid, cid)  # the keyword passage if both found the entry
         out = []
         for eid in sorted(score, key=score.get, reverse=True)[:k]:  # stable: with one list its order is kept
