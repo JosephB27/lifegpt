@@ -50,9 +50,22 @@ def source(part):
         gx0 = case.SCR_O[0] + case.S_L - case.G_OFF_R - case.G_W
         gy0 = case.SCR_O[1] + case.G_OFF_B
         return box(gx0, gy0, case.Z_SPCB_FRONT, gx0 + case.G_W, gy0 + case.G_H, case.TOP + 0.05), GLASS
-    if part == "cap":
-        h = case.v(case.B["cap_size"]) / 2            # stands out of the side wall, base flush with it
-        return box(*case.wall_box(-h, -case.v(case.B["cap_height"]), case.BTN_Z - h, h, 0, case.BTN_Z + h)), CAP
+    if part == "cap":                                 # the round head, standing in its recess in the side wall
+        d0, d1 = case.BTN_RECESS - case.BTN_CAP_H, case.BTN_RECESS - case.BTN_BOSS
+        c = vtk.vtkCylinderSource()                   # axis along Y = through the wall in the button's frame
+        c.SetRadius(case.BTN_CAP_D / 2)
+        c.SetHeight(d1 - d0)
+        c.SetResolution(48)
+        ang, ox, oy = case.wall_frame()
+        t = vtk.vtkTransform()
+        t.PostMultiply()
+        t.Translate(0, (d0 + d1) / 2, case.BTN_Z)
+        t.RotateZ(ang)
+        t.Translate(ox, oy, 0)
+        f = vtk.vtkTransformPolyDataFilter()
+        f.SetTransform(t)
+        f.SetInputConnection(c.GetOutputPort())
+        return f, CAP
     r = vtk.vtkSTLReader()
     r.SetFileName(os.path.join(OUT, part + ".stl"))
     return r, SHELL if part == "bottom_shell" else PLASTIC

@@ -45,6 +45,7 @@ raspberry_pi_4:
   gpio_header_top_z: {value: 10.0, status: datasheet, note: "PCB 1.5 + 8.5"}
   gpio_header: {center_xy: [32.5, 52.5], size: [50.8, 5.1], status: datasheet}
   connector_overhang: {value: 3.0, status: datasheet, note: "USB / Ethernet jacks past the x = 85 edge (nominal 2.5-3)"}
+  jack_block: {value: [63.5, 53.8], status: datasheet, note: "the USB stacks + Ethernet jack as one block: where it starts in x, where it ends in y (Ethernet 16 wide, centred on 45.75)"}
   soc_center_xy:
     value: [26.0, 31.5]
     status: assumed
@@ -86,28 +87,33 @@ canakit_fan:
 # ------------------------------------------------------------------
 screen:
   model: Waveshare 2inch LCD Module (ST7789V, 240x320 IPS, SPI)
-  pcb_length: {value: 58.0, status: datasheet, note: "landscape X"}
-  pcb_width: {value: 35.0, status: datasheet, note: "landscape Y"}
-  pcb_thickness: {value: 1.4, status: measured}
+  # Joseph's sketch of 2026-12-03 is in docs/images/measure_screen_front.jpg and measure_screen_side.jpg
+  pcb_length: {value: 58.3, status: measured, note: "landscape X. Waveshare's drawing says 58.0"}
+  pcb_width: {value: 35.6, status: measured, note: "landscape Y. Waveshare's drawing says 35.0"}
+  pcb_thickness: {value: 1.4, status: measured, note: "'board only'"}
   glass_width: {value: 44.0, status: measured, note: "the drawing says 47.8 but that includes the flex/circuit strip"}
+  panel_length: {value: 47.8, status: measured, note: "glass + the taped circuit strip on its LEFT (47.8 - 44.0 = 3.8). The lid gets a relief over the strip, not a wider window"}
+  ledge_step: {value: 0.8, status: assumed, note: "how far the taped strip sits below the glass face. In the side photo it is nearly level with the glass. VERIFY: calipers' depth rod from the glass face down to the strip"}
   glass_offset_from_right_edge: {value: 4.8, status: measured, note: "glass is right-aligned on the PCB, not centred. 'Right' = with the pin-label strip on the LEFT."}
-  glass_height: {value: 34.6, status: assumed, note: "Joseph: 'essentially flush' with the PCB height (35.0). VERIFY exact value and top/bottom offsets."}
+  glass_height: {value: 35.2, status: assumed, note: "Joseph: 'essentially flush' with the PCB height (35.6). VERIFY exact value and top/bottom offsets."}
   glass_offset_from_bottom_edge: {value: 0.2, status: assumed, note: "VERIFY"}
-  glass_thickness: {value: 2.4, status: assumed, note: "PCB front face to glass front face. Waveshare panel spec lists 2.4 outline thickness. VERIFY: it decides whether the corner screw heads can hide behind the glass (see screw_head_height)."}
+  board_bottom_to_glass_top: {value: 4.3, status: measured, note: "side sketch"}
+  overall_height: {value: 9.6, status: measured, note: "side sketch: standoff ends to glass top"}
+  glass_thickness: {value: 2.9, status: derived, formula: "board_bottom_to_glass_top 4.3 - pcb_thickness 1.4", note: "PCB front face to glass front face"}
   active_area: {value: [40.8, 30.6], status: datasheet, note: "lit pixels, landscape W x H"}
-  screw_head_height: {value: 2.8, status: measured, note: "PCB front face to top of the corner screw heads"}
+  screw_head_height: {value: 1.4, status: derived, formula: "2.8 - pcb_thickness 1.4", note: "PCB front face to the top of the corner screw heads. Joseph measured 2.8 'from the board to the top of the screw'; the side photo shows the heads far below the glass (2.9), so the 2.8 is taken from the board's bottom face. VERIFY: if the heads really stand 2.8 above the front face, set 2.8 and case.py cuts through-holes for them (and warns)"}
   screw_head_diameter: {value: 4.0, status: assumed, note: "VERIFY"}
   mount_holes_xy:
-    value: [[2.5, 2.5], [55.5, 2.5], [2.5, 32.5], [55.5, 32.5]]
+    value: [[2.5, 2.5], [55.8, 2.5], [2.5, 33.1], [55.8, 33.1]]
     status: assumed
-    note: "PCB-local coords from the lower-left corner (landscape, pin strip on the left). VERIFY: measure centre-to-centre spacing both ways + one hole to the edge."
+    note: "PCB-local coords from the lower-left corner (landscape, pin strip on the left), 2.5 in from each edge. VERIFY: measure centre-to-centre spacing both ways + one hole to the edge."
   screw_thread_d: {value: 2.0, status: assumed, note: "VERIFY thread OD (M2 vs M2.5)"}
-  back_components_height: {value: 3.0, status: assumed, note: "PCB back face to tallest part (PH2.0 socket). VERIFY"}
-  connector_side: {value: left, status: assumed, note: "PH2.0 socket is on the pin-label strip side. VERIFY"}
+  back_components_height: {value: 5.3, status: assumed, note: "PCB back face to the tallest part (PH2.0 socket). In the side photo it ends about level with the standoffs. VERIFY"}
+  connector_side: {value: left, status: measured, note: "PH2.0 socket is at the pin-label / circuit-strip end (side photo)"}
   hex_standoff:
     across_flats: {value: 2.8, status: measured, note: "regular hexagon"}
     across_corners: {value: 3.23, status: derived, formula: "across_flats / cos(30)"}
-    length: {value: 8.0, status: assumed, note: "Joseph: 'around 0.5-1 cm'. Parameter range 5-10. VERIFY"}
+    length: {value: 5.3, status: derived, formula: "overall_height 9.6 - board_bottom_to_glass_top 4.3", note: "PCB back face to the standoff's end. Before the sketch: assumed 8.0"}
   hex_socket:
     across_flats: {value: 3.0, status: derived, formula: "hex across_flats + 2*0.1 (snug, anti-rotation)"}
     depth: {value: 3.0, status: assumed, note: "how far the standoff tip sits in the socket"}
@@ -116,24 +122,34 @@ screen:
 # ------------------------------------------------------------------
 button:
   model: DIYables Button Module (red one used; 4 spares)
-  cap_size: {value: 5.4, status: measured, note: "cap is basically square, 5.4 x 5.4"}
-  hole_size: {value: 5.4, status: measured, note: "Joseph's spec: 5.4 x 5.4 square, so the cap passes through and snaps onto the clicker. Print the coupon; if it rubs, set 5.6."}
-  pcb_bottom_to_cap_base: {value: 6.9, status: measured, note: "THE critical number. Cap fully pressed onto the stem."}
+  # Joseph's sketch of 2026-12-03 is in docs/images/measure_button_side.jpg, _cap_on.jpg and _cap_off.jpg.
+  # Heights are from the PCB's bottom (solder) face. "assumed" here mostly means scaled off those photos.
+  cap_size: {value: 5.4, status: measured, note: "the square boss under the cap's round head, 5.4 x 5.4: the part that snaps onto the stem"}
+  cap_head_diameter: {value: 13.0, status: assumed, note: "the round head, across the flange at its base (head ~12.5). VERIFY with calipers"}
+  cap_boss_length: {value: 2.0, status: assumed, note: "head underside to the boss's bottom face. VERIFY"}
+  pcb_bottom_to_cap_base: {value: 6.9, status: measured, note: "THE critical number. Cap fully pressed onto the stem; 'base' = the bottom face of the boss"}
   pcb_bottom_to_cap_top: {value: 13.9, status: measured, note: "reference only"}
   cap_height: {value: 7.0, status: derived, formula: "13.9 - 6.9"}
   press_travel: {value: 0.4, status: assumed, note: "tactile switch travel; confirm by feel"}
-  pcb_length: {value: 24.0, status: assumed, note: "VERIFY"}
-  pcb_width: {value: 15.0, status: assumed, note: "VERIFY"}
-  pcb_thickness: {value: 1.6, status: assumed}
-  switch_body_top_from_pcb_bottom: {value: 5.1, status: assumed, note: "PCB 1.6 + 6x6 tactile body ~3.5. VERIFY: sets how thin the wall must be locally."}
-  switch_body_size: {value: 6.0, status: assumed, note: "6 x 6 tactile switch body. VERIFY"}
-  stem_offset_xy: {value: [12.0, 7.5], status: assumed, note: "switch stem centre in PCB-local coords, x from the end away from the header. VERIFY"}
-  header: "3-pin right-angle 2.54 mm on one short end: VCC, OUT, GND (check print on board)"
-  header_width: {value: 7.62, status: derived, formula: "3 pins x 2.54, centred on the short end. VERIFY the centring"}
-  header_side: {value: front, status: assumed, note: "which face of the PCB the plug lies along: front (switch side) or back. VERIFY with a photo. On the back it runs into the Ethernet jack (case.py --check says so)"}
-  header_plug_clearance: {value: 14.0, status: assumed, note: "Dupont housing + bend"}
-  header_plug_thickness: {value: 2.8, status: assumed, note: "Dupont housing 2.54 on a right-angle pin, measured up from the PCB face"}
-  design_rule: "Only the cap is visible outside. Cap base sits flush with the outer face."
+  length_with_pins: {value: 25.9, status: measured, note: "board + header pins"}
+  pcb_length: {value: 19.8, status: measured}
+  pcb_width: {value: 12.0, status: assumed, note: "not on the sketch. In the photo the 11.9 switch covers the board's full width. VERIFY"}
+  pcb_thickness: {value: 1.4, status: measured}
+  switch_body_top_from_pcb_bottom: {value: 4.8, status: measured}
+  switch_body_size: {value: 11.9, status: measured, note: "12 x 12 tactile switch, square"}
+  stem_size: {value: 3.7, status: measured, note: "square post the cap snaps onto"}
+  stem_top_from_pcb_bottom: {value: 8.8, status: measured}
+  plunger_diameter: {value: 7.0, status: assumed, note: "round collar between the switch body and the square post; its top is ~6.0-6.5 above the PCB bottom. VERIFY"}
+  hole_size: {value: 8.4, status: assumed, note: "ROUND hole behind the cap, plunger_diameter + 2 x 0.7. Joseph's note asked for a 5.4 square hole, but at the depth where the case can have plastic the part passing through is the ~7 round collar; the 5.4 boss stays outside. Print coupon_button (8.0 / 8.4 / 8.8)"}
+  stem_offset_xy: {value: [7.0, 6.0], status: assumed, note: "stem centre in PCB-local coords: from the end AWAY from the header, and across the width. From the photo: switch ~1 mm in from that end, centred across. VERIFY"}
+  header: "3-pin right-angle 2.54 mm at one short end, on the switch side, pins pointing off that end: VCC, OUT, GND (printed on the board)"
+  header_width: {value: 7.62, status: derived, formula: "3 pins x 2.54, centred on the short end"}
+  header_side: {value: front, status: measured, note: "the pins and the plug lie along the switch side of the PCB (photo)"}
+  header_top_from_pcb_bottom: {value: 6.0, status: measured, note: "top of the pins. The sketch reads '6.' with the second digit unclear; the photo scales to 6.0-6.1. VERIFY"}
+  header_pin_from_end: {value: 3.0, status: assumed, note: "where the pins rise from the board, measured from the header end. VERIFY"}
+  header_plug_clearance: {value: 19.0, status: assumed, note: "from the board's header end: pin tips at 6.1 + what is left of a 14 mm Dupont housing + the wire bend"}
+  header_plug_thickness: {value: 2.54, status: datasheet, note: "Dupont housing, centred on the pin"}
+  design_rule: "Only the cap is visible outside. Its base (the boss's bottom face) is level with the floor of a recess in the wall: see case_v1.button_mount.recess for why not with the outer face"
 
 # ------------------------------------------------------------------
 mic:
@@ -159,13 +175,16 @@ case_v1:                     # desk/USB-C powered. Battery HAT version = v2 (lat
   button_mount:              # side button, push-to-talk style (Joseph, 2026-12-04). Before: on the top face, right of the screen
     wall: {value: back, status: assumed, note: "back = the long wall on the GPIO side: the top edge when you read the screen, the left side when the case stands on its SD-card end. front / left / right also build, and case.py --check lists what the button then runs into"}
     along: {value: 103.0, status: assumed, note: "stem centre along the wall (global x on the long walls, y on the end walls). In the port bay, between the Ethernet jack and the corner boss: the only 30 mm of that wall with nothing behind it"}
-    z: "= split_z - button.hole_size / 2 (9.3). The hole is a notch in the top edge of the shell wall and the lid closes it, so the PCB drops in from above with the stem already in the notch"
+    z: "= split_z - button.hole_size / 2 (7.8). The hole is a U-slot whose top is the split, and the lid closes it, so the PCB drops in from above with the plunger already in the slot"
     flip: {value: false, status: assumed, note: "true turns the PCB end for end. false on the back wall = header end toward the Pi"}
-    post_wall: {value: 1.6, status: assumed, note: "the two grooved posts the PCB drops into"}
-    post_grip: {value: 1.5, status: assumed, note: "how far the posts reach over each short end of the PCB. Needs that much bare board there. VERIFY"}
-    post_lip: {value: 1.4, status: assumed, note: "thickness of the lip behind the PCB that takes the press"}
-    switch_clearance: {value: 0.3, status: assumed, note: "between the switch body and the thinned wall in front of it"}
-    switch_margin: {value: 1.0, status: assumed, note: "the thinned patch is the switch body + this per side"}
+    recess: {value: 3.1, status: derived, formula: "(header_top_from_pcb_bottom 6.0 - 0.32 + 1.27 = plug top 6.95, up to 7.3 if the '6.' is 6.3) - cap base 6.9 + 0.3 clearance + wall 2.4", note: "how far the cap base sits behind the wall's outer face. 0 (Joseph's rule: base flush with the face) would put the Dupont plug inside the wall. With 3.1 the cap stands 3.9 proud instead of 7.0"}
+    recess_gap: {value: 0.75, status: assumed, note: "between the cap's head and the side of the recess"}
+    recess_rim: {value: 1.6, status: assumed, note: "plastic around the recess, behind the wall"}
+    switch_clearance: {value: 0.3, status: assumed, note: "between the switch body and the plate in front of it"}
+    post_wall: {value: 1.6, status: assumed, note: "the two ribs beside the switch body"}
+    rib_reach: {value: 2.0, status: assumed, note: "how far those ribs run back along the switch body. They must stop before the switch legs (soldered ~1.5 above the board). VERIFY"}
+    post_lip: {value: 2.0, status: assumed, note: "thickness of the post behind the PCB that takes the press"}
+    back_post: {value: [6.0, 5.0], status: assumed, note: "that post's width, and how deep its buttress is at the floor. It needs the middle of the board's back to be flat. VERIFY"}
     hold_down: {value: [6.0, 0.3], status: assumed, note: "lid rib over the PCB's top edge: width, gap"}
   mic_grille: {wall: front (y min), x_range: [92, 104], z_range: [3, 13], status: assumed}
   ssd_cable_slot: {wall: right end, center_y: 27.0, w: 12.0, h: 8.0, center_z: 9.0, status: assumed}
