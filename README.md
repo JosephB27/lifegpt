@@ -20,7 +20,7 @@ pip install pillow numpy pyyaml requests
 gunzip -c field_archive.db.gz > data/field_archive.db
 cd software
 python3 -m lifegpt --sim             # frames -> software/sim_frames/latest.png
-python3 -m unittest discover tests   # 55 tests, ~4 s, no hardware or library file needed
+python3 -m unittest discover tests   # 62 tests, ~4 s, no hardware or library file needed
 ```
 In the sim, Enter = press, Enter again = release (then type the question), `t` + Enter = tap. Without a `llama-server` on port 8080 you get sources only.
 
@@ -41,7 +41,7 @@ bash software/scripts/install_services.sh ~/models/<model>.gguf   # starts on bo
 | Button | Does |
 |---|---|
 | Hold, speak, release | Asks. Sources show first, the answer takes over the screen once it starts arriving. |
-| Tap | Next page: source 1 → 2 → 3 → answer (taps page through a long one) → source 1. |
+| Tap | Next page: source 1 → 2 → 3 → answer → source 1. A source or answer longer than the screen pages down first (footer says `tap = more`). |
 | Hold while an answer is still being written | Drops that answer and asks the new question. |
 | Any press after 2 min idle | Wakes the screen. A tap that woke it does nothing else. |
 

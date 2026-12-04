@@ -14,6 +14,10 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"  # same as build_field_archive.py
+# question words carry no topic and match half the library ("for": 53,706 of 88,509 chunks)
+STOPWORDS = frozenset("""a about am an and any are as at be been but by can could did do does for from get had
+has have how i if in into is it its me my of on or our should so some than that the their them then there these
+they this to was we were what when where which who why will with would you your someone something""".split())
 
 
 def load_embed_model(folder, name, offline=True):
@@ -42,14 +46,24 @@ class FieldArchive:
                       file=sys.stderr)
 
     def _fts(self, q, k):
-        terms = [t for t in re.findall(r"[a-z0-9]+", q.lower()) if len(t) > 2]
-        if not terms:
+        """Keyword search. Returns [(entry_id, chunk_id)]: best entry first, each with its best passage."""
+        terms = [t for t in re.findall(r"[a-z0-9]+", q.lower()) if len(t) > 2 and t not in STOPWORDS]
+        if not terms:  # "what should I do": no topic, and matching on "should" would show three random cards
             return []
-        match = " OR ".join(terms)
+        # top k chunks by bm25, each score scaled by the entry's priority (2.5 .. 8.5): on its own bm25
+        # puts "Coagulopathy" above "External Bleeding (First Aid)" for "how do I stop heavy bleeding"
         rows = self.con.execute(
-            "SELECT rowid FROM chunks_fts WHERE chunks_fts MATCH ? "
-            "ORDER BY bm25(chunks_fts, 4.0, 2.0, 1.0, 3.0) LIMIT ?", (match, k)).fetchall()
-        return [r[0] for r in rows]
+            "SELECT c.entry_id, c.id, t.s * c.priority, c.words FROM (SELECT rowid, -bm25(chunks_fts, 4.0, 2.0, 1.0, 3.0) s "
+            "FROM chunks_fts WHERE chunks_fts MATCH ? ORDER BY s DESC LIMIT ?) t JOIN chunks c ON c.id = t.rowid "
+            "ORDER BY 3 DESC, c.id", (" OR ".join(terms), k)).fetchall()
+        per = {}
+        for eid, cid, s, words in rows:
+            per.setdefault(eid, []).append((s, cid, words))
+        # an entry with several matching passages is more likely the right one: best + 0.3 x the next two
+        ranked = sorted(per.items(), key=lambda e: e[1][0][0] + 0.3 * sum(x[0] for x in e[1][1:3]), reverse=True)
+        # bm25 likes short passages, and a 5-word one ("- **Snares**: work while unattended.") is no use on
+        # the screen or to the LLM: when picking which passage to show, mark down those under 40 words
+        return [(eid, max(lst, key=lambda x: x[0] * min(1.0, x[2] / 40.0))[1]) for eid, lst in ranked]
 
     def _vec(self, q, k):
         if self.vecs is None:
@@ -63,32 +77,34 @@ class FieldArchive:
         top = top[np.argsort(-scores[top])]
         return [int(i) + 1 for i in top]  # chunk ids start at 1
 
-    def search(self, q, k=3, pool=40):
-        fts, vec = self._fts(q, pool), self._vec(q, pool)
-        score = {}
-        for lst in (fts, vec):  # reciprocal rank fusion
-            for rank, cid in enumerate(lst):
-                score[cid] = score.get(cid, 0) + 1.0 / (60 + rank)
-        if not score:
+    def _vec_entries(self, q, k):
+        """Vector search in the same shape as _fts: [(entry_id, chunk_id)], best first, one per entry."""
+        ids = self._vec(q, k)
+        if not ids:
             return []
-        ids = list(score)
-        pri = dict(self.con.execute(
-            f"SELECT id, priority FROM chunks WHERE id IN ({','.join('?' * len(ids))})", ids).fetchall())
-        # small nudge toward survival-relevant, high-importance entries
-        ranked = sorted(ids, key=lambda c: score[c] * (1 + 0.03 * pri.get(c, 0)), reverse=True)
+        entry = dict(self.con.execute(
+            f"SELECT id, entry_id FROM chunks WHERE id IN ({','.join('?' * len(ids))})", ids).fetchall())
         out, seen = [], set()
-        for cid in ranked:
+        for cid in ids:
+            if entry[cid] not in seen:
+                seen.add(entry[cid])
+                out.append((entry[cid], cid))
+        return out
+
+    def search(self, q, k=3, pool=40):
+        score, passage = {}, {}
+        for lst in (self._fts(q, pool), self._vec_entries(q, pool)):  # reciprocal rank fusion, per entry
+            for rank, (eid, cid) in enumerate(lst):
+                score[eid] = score.get(eid, 0) + 1.0 / (60 + rank)
+                passage.setdefault(eid, cid)  # the keyword passage if both found the entry
+        out = []
+        for eid in sorted(score, key=score.get, reverse=True)[:k]:  # stable: with one list its order is kept
             row = self.con.execute(
                 "SELECT c.id, c.section, c.text, e.title, e.category, e.warnings, e.source_title, "
-                "e.source_url, e.license, e.id FROM chunks c JOIN entries e ON e.id = c.entry_id "
-                "WHERE c.id = ?", (cid,)).fetchone()
-            if row[9] in seen:  # one passage per entry
-                continue
-            seen.add(row[9])
+                "e.source_url, e.license FROM chunks c JOIN entries e ON e.id = c.entry_id "
+                "WHERE c.id = ?", (passage[eid],)).fetchone()
             out.append(dict(chunk_id=row[0], section=row[1], text=row[2], title=row[3], category=row[4],
                             warnings=json.loads(row[5] or "[]"), source=row[6], url=row[7], license=row[8]))
-            if len(out) == k:
-                break
         return out
 
     def near(self, lat, lon, category=None, k=5):

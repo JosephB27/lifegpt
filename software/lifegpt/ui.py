@@ -134,30 +134,51 @@ def working(stage, question="", t=0.0):
     return img
 
 
-def sources(items, page=0, footer="writing answer…"):
-    """items: list of dicts with title, section, warnings. Shows one card per page, full-screen."""
+def source_layout(it):
+    """A source card as (title lines, screens); a screen is a list of (text, colour) lines. Up to 3 warnings
+    come first, in full, then the whole passage. Screen 0 sits under the title and section, so it holds fewer
+    lines (5 to 8) than the rest (9)."""
+    d = ImageDraw.Draw(Image.new("RGB", (1, 1)))
+    title = _wrap(d, it["title"], F_TITLE, W - 28)
+    if len(title) > 2:
+        title = [title[0], _fit(d, " ".join(title[1:]), F_TITLE, W - 28)]
+    lines = []
+    for wtxt in it.get("warnings", [])[:3]:
+        lines += [(ln, WARN) for ln in _wrap(d, "! " + wtxt, F_SMALL, W - 28)]
+    lines += [(ln, FG) for ln in _wrap(d, it.get("text", ""), F_SMALL, W - 28)]
+    first = (H - 46 - (30 + 24 * len(title) + (22 if it.get("section") else 0))) // 20 + 1
+    return title, [lines[:first]] + [lines[i:i + 9] for i in range(first, len(lines), 9)]
+
+
+def sources(items, page=0, footer="writing answer…", screen=0):
+    """items: list of dicts with title, section, warnings, text. One card per source; a card that does not
+    fit is several screens (see source_layout), with a position bar on the right edge."""
     img, d = _blank()
     if not items:
         d.text((14, 100), "Nothing in the library.", font=F_TITLE, fill=FG)
         return img
     it = items[page % len(items)]
-    d.text((14, 8), f"[{page % len(items) + 1}/{len(items)}]", font=F_SMALL, fill=ACCENT)
-    y = 30
-    for ln in _wrap(d, it["title"], F_TITLE, W - 28)[:2]:
-        d.text((14, y), ln, font=F_TITLE, fill=FG); y += 24
-    if it.get("section"):
-        d.text((14, y), _fit(d, it["section"], F_SMALL, W - 28), font=F_SMALL, fill=DIM); y += 22
-    for wtxt in it.get("warnings", [])[:2]:
-        for ln in _wrap(d, "! " + wtxt, F_SMALL, W - 28)[:3]:
-            if y > H - 46:
-                break
-            d.text((14, y), ln, font=F_SMALL, fill=WARN); y += 20
-        y += 4
-    body = it.get("text", "").replace("\n", " ")
-    for ln in _wrap(d, body, F_SMALL, W - 28):
-        if y > H - 46:
-            break
-        d.text((14, y), ln, font=F_SMALL, fill=FG); y += 20
+    title, screens = source_layout(it)
+    screen = min(screen, len(screens) - 1)
+    tag = f"[{page % len(items) + 1}/{len(items)}]"
+    d.text((14, 8), tag, font=F_SMALL, fill=ACCENT)
+    if screen == 0:
+        y = 30
+        for ln in title:
+            d.text((14, y), ln, font=F_TITLE, fill=FG); y += 24
+        if it.get("section"):
+            d.text((14, y), _fit(d, it["section"], F_SMALL, W - 28), font=F_SMALL, fill=DIM); y += 22
+    else:                                   # later screens: the title shrinks into the top line
+        x = 14 + d.textlength(tag + " ", font=F_SMALL)
+        d.text((x, 8), _fit(d, it["title"], F_SMALL, W - 14 - x), font=F_SMALL, fill=DIM)
+        y = 32
+    for ln, colour in screens[screen]:
+        d.text((14, y), ln, font=F_SMALL, fill=colour); y += 20
+    if len(screens) > 1:
+        top, span = 32, H - 32 - 32
+        d.rectangle((W - 6, top, W - 4, top + span), fill=(48, 48, 46))
+        d.rectangle((W - 6, top + span * screen // len(screens), W - 4, top + span * (screen + 1) // len(screens)),
+                    fill=DIM)
     d.text((14, H - 24), footer, font=F_SMALL, fill=DIM)
     return img
 

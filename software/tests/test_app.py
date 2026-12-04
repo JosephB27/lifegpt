@@ -82,7 +82,7 @@ class Streaming(AppCase):
 
     def footer(self):
         a = self.app
-        with mock.patch.object(ui, "sources", side_effect=lambda items, page, footer: footer):
+        with mock.patch.object(ui, "sources", side_effect=lambda items, page, footer, screen: footer):
             return a.frame(0)
 
     def test_short_answer_shows_when_it_finishes(self):
@@ -167,6 +167,36 @@ class Paging(AppCase):
         for top in tops:
             shown.update(range(top, top + per_page))
         self.assertEqual(shown, set(range(len(lines))))                     # no line was skipped
+
+    def test_long_source_card_pages_down_before_the_next_card(self):
+        a = self.app
+        a.llm.up = False
+        self.ask()
+        a.passages[0]["warnings"] = ["Use a tourniquet only as a last resort, when nothing else stops it."] * 5
+        a.passages[0]["text"] = "\n".join(f"• Step {i}: press hard on the wound and keep pressing." for i in range(30))
+        title, screens = ui.source_layout(a.passages[0])
+        self.assertGreater(len(screens), 3)
+        flat = [ln for s in screens for ln, _ in s]
+        self.assertEqual(sum(ln.startswith("! ") for ln in flat), 3)                # 3 warnings at most, in full
+        self.assertEqual(sum(ln.startswith("• Step") for ln in flat), 30)           # and every line of the passage
+        frames = [a.frame(0).tobytes()]
+        for i in range(1, len(screens)):
+            self.tap()
+            self.assertEqual((a.page, a.screen), (0, i))
+            frames.append(a.frame(0).tobytes())
+        self.assertEqual(len(set(frames)), len(screens))                            # every tap changed the screen
+        self.assertIn("tap = next", self.footer())                                  # last screen of this card
+        self.tap()
+        self.assertEqual((a.page, a.screen), (1, 0))
+        self.assertEqual([self.tap() or a.page for _ in range(2)], [2, 0])          # short cards: one tap each
+        self.assertIn("tap = more", self.footer())
+        self.tap()
+        self.ask()                                                                  # a new question starts at the top
+        self.assertEqual((a.page, a.screen), (0, 0))
+
+    def footer(self):
+        with mock.patch.object(ui, "sources", side_effect=lambda items, page, footer, screen: footer):
+            return self.app.frame(0)
 
     def test_llm_offline_stays_on_sources(self):
         a = self.app

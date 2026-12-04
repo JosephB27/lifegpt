@@ -2,6 +2,7 @@
 import contextlib
 import io
 import os
+import sqlite3
 import subprocess
 import tempfile
 import unittest
@@ -31,6 +32,46 @@ class Search(unittest.TestCase):
         fa = FieldArchive(self.tmp)
         self.assertEqual(fa.search("zzzz qqqq"), [])
         self.assertEqual(fa.search("a ? to"), [])
+        self.assertEqual(fa.search("what should I do with it"), [])      # question words only: no topic
+        self.assertEqual(len(fa.search("what should I do with water")), 3)
+
+    def add_entry(self, eid, title, priority, texts):
+        con = sqlite3.connect(os.path.join(self.tmp, "field_archive.db"))
+        con.execute("INSERT INTO entries VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (eid, title.lower(), title, "first aid", "howto", "", "[]", "", 4, priority, "", "", ""))
+        for ord_, text in enumerate(texts):
+            cid = eid * 10 + ord_
+            con.execute("INSERT INTO chunks VALUES (?,?,?,?,?,?,?)",
+                        (cid, eid, ord_, "", text, len(text.split()), priority))
+            con.execute("INSERT INTO chunks_fts(rowid, title, section, text, keywords) VALUES (?,?,?,?,?)",
+                        (cid, title, "", text, ""))
+        con.commit()
+        con.close()
+
+    def test_priority_decides_between_equal_keyword_matches(self):
+        make_library(self.tmp)
+        text = "Tourniquet above the wound. " * 20
+        self.add_entry(10, "Clotting disorder", 5.0, [text])
+        self.add_entry(11, "Field dressing", 8.5, [text])
+        self.add_entry(12, "Surgery history", 3.0, [text])
+        hits = FieldArchive(self.tmp).search("how do I use a tourniquet")
+        self.assertEqual([h["title"] for h in hits], ["Field dressing", "Clotting disorder", "Surgery history"])
+
+    def test_entry_with_several_matching_passages_wins(self):
+        make_library(self.tmp)
+        text = "Splint the limb and pad it. " * 20
+        self.add_entry(10, "One mention", 6.0, [text])
+        self.add_entry(11, "Whole entry about it", 6.0, [text, text, text])
+        hits = FieldArchive(self.tmp).search("splint")
+        self.assertEqual([h["title"] for h in hits], ["Whole entry about it", "One mention"])
+        self.assertEqual(hits[0]["chunk_id"], 110)                       # and its first passage is the one shown
+
+    def test_a_fragment_is_not_the_passage_shown(self):
+        make_library(self.tmp)
+        self.add_entry(10, "Trapping", 6.0, ["Snares: work while unattended.",
+                                             "Set the snare on a game trail. " + "Check it at dawn and at dusk. " * 12])
+        hits = FieldArchive(self.tmp).search("snare")
+        self.assertEqual(hits[0]["chunk_id"], 101)                       # bm25 alone prefers the 4-word chunk 100
 
     def test_missing_db_raises_and_creates_nothing(self):
         with self.assertRaises(FileNotFoundError) as e:
@@ -88,6 +129,19 @@ class Vectors(unittest.TestCase):
             hits = fa.search("zzzz qqqq", k=3)                               # no keyword match: vectors only
             self.assertEqual(hits[0]["chunk_id"], 5)
             self.assertEqual(len(hits), 3)
+
+    def test_keyword_and_vector_results_are_fused_per_entry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            make_library(tmp, meta=[("query_prefix", "")])
+            fa = FieldArchive(tmp)
+            self.addCleanup(fa.con.close)
+            first, second, third = [h["title"] for h in fa.search("purify creek water")]
+            vecs = np.eye(6, 384, dtype=np.float16)
+            last_chunk = TITLES.index(third) * 2 + 1                         # 0-based row of its second chunk
+            fa.vecs, fa.model = vecs, FakeEmbedder(np.asarray(vecs[last_chunk], dtype=np.float32))
+            hits = fa.search("purify creek water")
+            self.assertEqual([h["title"] for h in hits][:2], [first, third])  # found by both, so it moves up
+            self.assertEqual(hits[1]["chunk_id"], last_chunk)                # shown with its keyword passage
 
 
 class InSync(unittest.TestCase):

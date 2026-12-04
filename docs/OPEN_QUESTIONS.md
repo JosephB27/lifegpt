@@ -22,5 +22,8 @@ Each item lists what's unknown, what CAD/software currently assumes, and how to 
 | 16 | Case v1 vs v2: battery (X728 + 2× 18650) now or later | later (v2) | Case height and length | Ask Joseph |
 | 17 | Which way the screen faces (pin strip left or right) | pin strip on the left | Window offset side | Photo of the intended orientation |
 | 18 | Which LLM | pick with `bench_llm.sh` | Speed vs quality | Benchmark on the Pi |
+| 19 | Does vector search help, and how to weight it against keywords | equal-weight reciprocal rank fusion, never measured | 6 of 60 test questions miss on vocabulary alone ("deliver a baby", "allergic reaction") | Joseph builds the embeddings, then `python3 data/eval_search.py -v` |
+| 20 | Taps to get around: a full loop through 3 sources is ~15 taps now that cards show the whole passage | tap = page down, then next card | Getting from a source back to the answer is slow | Try it on the device. Option: double-tap = jump to the answer |
+| 21 | Does llama-server stop generating when the app hangs up on it | assumed yes | A new question while an answer is streaming needs the cores for whisper | On the Pi: ask twice in a row, watch `top` |
 
 Missing input: Joseph mentioned a Pi screenshot that never arrived. Ask for it again if the board details matter (ports, heatsink, holder).

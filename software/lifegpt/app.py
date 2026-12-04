@@ -7,7 +7,7 @@ the background can overwrite it.
 
 Button:
   hold (> tap_s)  ask a question (recording starts on press, so nothing is clipped)
-  tap  (< tap_s)  next page: source 1..n -> answer (scrolls if long) -> source 1
+  tap  (< tap_s)  next page: source 1..n (each scrolls if long) -> answer (scrolls if long) -> source 1
 """
 import argparse
 import contextlib
@@ -49,6 +49,7 @@ class App:
         self.question = ""
         self.passages = []
         self.page = 0                  # 0..n-1 = source cards, n = the answer
+        self.screen = 0                # which screen of the current source card (a long passage is several)
         self.scroll = None             # first answer line shown; None = follow the newest line
         self.answer_text = ""
         self.answer_done = True
@@ -134,8 +135,11 @@ class App:
     def _next_page(self):
         self.navigated = True
         n = len(self.passages)
-        if self.page < n:                      # on a source card
-            self.page += 1
+        if self.page < n:                      # on a source card: page down it, then on to the next
+            if self.screen < self._card_screens() - 1:
+                self.screen += 1
+                return
+            self.page, self.screen = self.page + 1, 0
             if self.page == n:
                 if self.answer_text:
                     self.scroll = 0 if self.answer_done else None
@@ -151,6 +155,9 @@ class App:
                 return
         self.page, self.scroll = 0, None
 
+    def _card_screens(self):
+        return len(ui.source_layout(self.passages[self.page % len(self.passages)])[1])
+
     # ------------------------------------------------------------ pipeline
     def _pipeline(self, turn, wav):
         # `busy` blocks new questions until the sources are up, so `turn` can only go stale while streaming.
@@ -164,7 +171,7 @@ class App:
             hits = self.lib.search(q, k=self.cfg["library"]["top_k"])
             llm_up = bool(hits) and self.llm.available()
             with self.lock:
-                self.passages, self.page, self.scroll, self.navigated = hits, 0, None, False
+                self.passages, self.page, self.screen, self.scroll, self.navigated = hits, 0, 0, None, False
                 self.answer_text, self.answer_done = "", not llm_up
                 self.answer_note = "no answer model" if hits and not llm_up else ""
                 self.state, self.busy = "RESULT", False
@@ -235,7 +242,9 @@ class App:
                 status = "writing answer…"
             else:
                 status = "answer ready" if self.answer_text else ""
-            return ui.sources(self.passages, self.page, footer="tap = next" + (f"  ·  {status}" if status else ""))
+            more = bool(self.passages) and self.screen < self._card_screens() - 1
+            return ui.sources(self.passages, self.page, screen=self.screen,
+                              footer=("tap = more" if more else "tap = next") + (f"  ·  {status}" if status else ""))
         return ui.idle(t=t)
 
     def tick(self, t):

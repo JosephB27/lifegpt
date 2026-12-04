@@ -7,7 +7,7 @@ import unittest
 
 import helpers  # noqa: F401  (puts software/ on sys.path)
 
-from lifegpt.brains import SYSTEM_PROMPT, AnswerModel
+from lifegpt.brains import SYSTEM_PROMPT, AnswerModel, Library, plain
 
 PASSAGES = [{"title": "Water purification", "section": "Boiling", "warnings": ["Boil 1 minute."],
              "text": "Bring water to a rolling boil."},
@@ -172,6 +172,30 @@ class ChunkedBrainsCase(BrainsCase):
             for tok in self.llm.stream("q", PASSAGES):
                 got.append(tok)
         self.assertEqual(got, ["Boil ", "it"])
+
+
+class Passages(unittest.TestCase):
+    def test_markdown_becomes_plain_lines(self):
+        md = ("Stop the *bleeding* first.\n\n### Treatment\n\n- **Rest:** keep still\n* Elevate the limb\n"
+              "1. Press `hard` for 10\u202fmin\n#### Notes:\nArea is 2 * 3 * 4 m.")
+        self.assertEqual(plain(md).split("\n"), [
+            "Stop the bleeding first.", "Treatment:", "• Rest: keep still", "• Elevate the limb",
+            "1. Press hard for 10 min", "Notes:", "Area is 2 * 3 * 4 m."])
+        self.assertEqual(plain("Boil it for 1 minute."), "Boil it for 1 minute.")
+
+    def test_library_hands_out_plain_passages(self):
+        import sqlite3
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            helpers.make_library(tmp)
+            con = sqlite3.connect(tmp + "/field_archive.db")
+            con.execute("UPDATE chunks SET text = '### Boiling\n- **Boil** creek water'")
+            con.commit()
+            con.close()
+            lib = Library(tmp)
+            self.addCleanup(lib.fa.con.close)
+            hits = lib.search("purify creek water")
+            self.assertEqual([h["text"] for h in hits], ["Boiling:\n• Boil creek water"] * 3)
 
 
 if __name__ == "__main__":
