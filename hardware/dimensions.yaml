@@ -38,7 +38,9 @@ raspberry_pi_4:
     value: [[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]]
   standoff_height: {value: 3.0, status: assumed, note: "floor top to PCB bottom; clears solder joints"}
   standoff_od: {value: 6.0, status: assumed, note: "keep-out ring on the Pi is ~6 mm"}
-  heat_set_insert: {value: "M2.5 x 4 OD3.5", status: assumed, note: "hole for insert = 3.6-4.0 depending on brand"}
+  locating_peg:              # no screws (Joseph, 2026-12-04): a printed peg on each standoff goes up through the Pi's hole
+    diameter: {value: 2.4, status: assumed, note: "in the 2.7 hole"}
+    height: {value: 1.2, status: assumed, note: "how far the peg stands above the PCB's top face"}
   # Tallest parts (from PCB bottom). Datasheet-nominal, VERIFY on Joseph's board.
   usb_stack_top_z: {value: 17.5, status: datasheet, note: "PCB 1.5 + USB stack 16.0"}
   ethernet_top_z: {value: 15.0, status: datasheet, note: "PCB 1.5 + 13.5"}
@@ -51,13 +53,31 @@ raspberry_pi_4:
     status: assumed
     note: "BCM2711 under the CanaKit heatsink. Estimate from board photos. VERIFY: measure from the board's left edge (x) and USB-C edge (y) to the heatsink centre."
   ports:                     # edge connectors that need case openings
-    usb_c_power:   {edge: y0, center_x: 11.2, center_z: 3.2, opening_w: 12.0, opening_h: 7.0, status: datasheet, note: "opening sized for the plug overmold"}
+    usb_c_power:             # the one port that must be usable from outside (Joseph, 2026-12-04)
+      edge: y0
+      center_x: {value: 11.2, status: datasheet, note: "3.5 + 7.7 on the Pi 4 drawing"}
+      center_z: {value: 3.2, status: datasheet, note: "socket sits on the PCB's top face: 1.5 + half of 3.26"}
+      receptacle: {value: [8.94, 3.26], status: datasheet, note: "W x H of the socket's metal shell (USB Type-C spec)"}
+      overhang: {value: 1.2, status: assumed, note: "how far the socket's mouth sticks out past the board edge. VERIFY: calipers, board edge to the socket's front"}
+      plug_overmold: {value: [12.35, 6.5], status: datasheet, note: "W x H of the plastic grip behind the plug's metal tip: the largest the USB Type-C spec allows. The CanaKit supply's plug is NOT MEASURED. VERIFY: calipers on its grip, both ways"}
+      plug_tip_length: {value: 6.65, status: datasheet, note: "metal tip, from the grip's front face"}
+      mated_gap: {value: 0.5, status: assumed, note: "left between the grip and the socket's mouth when fully plugged in (spec: about 0.45)"}
+      plug_clearance: {value: 0.8, status: assumed, note: "per side, between the grip and the opening"}
+      opening: {value: [13.95, 8.1], status: derived, formula: "plug_overmold + 2 x plug_clearance", note: "the socket's mouth is 4.55 behind the wall's outer face and the tip is 6.65 long, so the plug's GRIP has to go through the wall, not only the tip. Before: 12.0 x 7.0, smaller than the grip"}
+      opening_radius: {value: 2.0, status: assumed, note: "corner radius of the opening"}
+      opening_chamfer: {value: 0.8, status: assumed, note: "lead-in around the opening on the outside"}
     micro_hdmi_0:  {edge: y0, center_x: 26.0, center_z: 3.0, opening_w: 11.0, opening_h: 8.0, status: datasheet, note: "setup only; optional opening"}
     micro_hdmi_1:  {edge: y0, center_x: 39.5, center_z: 3.0, opening_w: 11.0, opening_h: 8.0, status: datasheet, note: "not used; no opening by default"}
     audio:         {edge: y0, center_x: 53.5, center_z: 4.5, opening_w: 7.0, opening_h: 7.0, status: datasheet, note: "not used; no opening by default"}
     usb2_stack:    {edge: x85, center_y: 9.0,  status: datasheet, note: "lower port = Kinobo mic (inside the case)"}
     usb3_stack:    {edge: x85, center_y: 27.0, status: datasheet, note: "SSD (cable exits through the end wall slot)"}
     ethernet:      {edge: x85, center_y: 45.75, status: datasheet, note: "not used"}
+  stand_ins:                 # rough bodies for verify_fit.py only: box = [x0, y0, x1, y1] on the board, z = [z0, z1] from the PCB bottom
+    micro_hdmi_0: {box: [22.75, -1.8, 29.25, 6.0], z: [1.5, 4.5], status: datasheet}
+    micro_hdmi_1: {box: [36.25, -1.8, 42.75, 6.0], z: [1.5, 4.5], status: datasheet}
+    audio_jack:   {box: [50.0, -2.5, 57.0, 12.0], z: [1.5, 7.5], status: datasheet}
+    usb_c_socket_depth: {value: 7.4, status: datasheet, note: "front of the socket to its back"}
+    microsd_card: {box: [-2.5, 22.5, 12.0, 33.5], z: [-1.5, -0.1], status: datasheet, note: "card in its slot under the board: it sticks out about 2.5 past the SD end"}
   tray_pocket:               # Joseph's number for the Pi zone of the base (ports included)
     length: {value: 93.7, status: measured}
     width: {value: 62.7, status: measured}
@@ -109,14 +129,16 @@ screen:
     note: "PCB-local coords from the lower-left corner (landscape, pin strip on the left), 2.5 in from each edge. VERIFY: measure centre-to-centre spacing both ways + one hole to the edge."
   screw_thread_d: {value: 2.0, status: assumed, note: "VERIFY thread OD (M2 vs M2.5)"}
   back_components_height: {value: 5.3, status: assumed, note: "PCB back face to the tallest part (PH2.0 socket). In the side photo it ends about level with the standoffs. VERIFY"}
+  back_socket_box: {value: [0.5, 9.0, 5.5, 26.6], status: assumed, note: "PH2.0 socket on the back, [x0, y0, x1, y1] from the PCB's lower-left corner seen from the front. Scaled off the side photo; stand-in for verify_fit.py"}
   connector_side: {value: left, status: measured, note: "PH2.0 socket is at the pin-label / circuit-strip end (side photo)"}
   hex_standoff:
     across_flats: {value: 2.8, status: measured, note: "regular hexagon"}
     across_corners: {value: 3.23, status: derived, formula: "across_flats / cos(30)"}
     length: {value: 5.3, status: derived, formula: "overall_height 9.6 - board_bottom_to_glass_top 4.3", note: "PCB back face to the standoff's end. Before the sketch: assumed 8.0"}
   hex_socket:
-    across_flats: {value: 3.0, status: derived, formula: "hex across_flats + 2*0.1 (snug, anti-rotation)"}
+    across_flats: {value: 3.0, status: derived, formula: "hex across_flats + 2*0.1", note: "push fit: the standoffs are pushed in by hand and stay by friction. Print coupon_hex (2.9 / 3.0 / 3.1) and use the one that needs a firm push"}
     depth: {value: 3.0, status: assumed, note: "how far the standoff tip sits in the socket"}
+    poke_hole: {value: 1.6, status: assumed, note: "hole through the socket's floor: push a paperclip through to get a standoff back out"}
     orientation: "flats parallel to the PCB edges"
 
 # ------------------------------------------------------------------
@@ -168,13 +190,47 @@ case_v1:                     # desk/USB-C powered. Battery HAT version = v2 (lat
   split_z: {value: 12.0, status: assumed, note: "height (from Pi PCB bottom) where lid meets shell; below the USB stack top so the stack sits in the shell"}
   top_z: {value: 33.0, status: derived, note: "Pi PCB bottom to lid outer face. Driven by USB stack (17.5) + screen stack (glass + PCB + standoff + retainer) + 1 mm. case.py recomputes and warns if too small."}
   lid_lip: {value: 1.2, status: assumed, note: "alignment lip, lid into shell"}
-  lid_screws: "4x M2.5 x 8 through lid corners into heat-set inserts in shell corner bosses"
+  fasteners: "none. Joseph, 2026-12-04: no heat-set inserts and no screws besides the screen's own four. The lid clicks onto the shell (lid_snap), the Pi sits on pegs under lid fins (pi_hold_down), the screen frame clicks into the lid (screen_latch)"
+  lid_snap:                  # springy tongues hang from the lid's skin, just inside its walls; a bump near the tip of each clicks under a lip in the shell wall
+    positions: {value: [[left, 9.0], [left, 47.0], [right, 9.0], [right, 47.0]], status: assumed, note: "wall + centre along it (y on the end walls). The end walls are the only ones with no ports, vents or button behind them"}
+    tongue_width: {value: 12.0, status: assumed}
+    tongue_thickness: {value: 2.2, status: assumed, note: "22 mm long from the skin to the bump: 0.9 of flex is ~0.6 % strain, low enough for a part printed standing up (layers across the bend). ~5 N per tongue to flex, ~10 N each to pull open"}
+    tongue_gap: {value: 0.6, status: assumed, note: "between the tongue and the wall beside it. Under 0.5 the slicer fuses them"}
+    engagement: {value: 0.9, status: assumed, note: "how far the bump reaches under the shell's lip. Print coupon_snap_lid + coupon_snap_shell before the full parts"}
+    catch_lip: {value: 2.8, status: assumed, note: "height of the shell wall above the catch"}
+    catch_angle: {value: 45, status: assumed, note: "from vertical. Prints without support on both parts and lets the lid pull off by hand; 90 would lock it for good"}
+    lead_in_angle: {value: 30, status: assumed, note: "from vertical, under the bump"}
+    bump_flat: {value: 0.4, status: assumed, note: "flat on the bump's tip; also how far the tongue runs on past the bump"}
+  pry_notch: {wall: left, along: 28.0, width: 14.0, height: 1.6, depth: 1.4, status: assumed, note: "coin slot in the lid's lower edge, to open the case"}
+  pi_hold_down:              # fins on the lid's long walls that end just above the Pi's edge, inside the keep-out ring of each mounting hole
+    positions: {value: [[front, 2.9], [front, 61.0], [back, 2.9], [back, 61.0]], status: assumed, note: "wall + centre along it (x). 2.9 on the front wall = between the corner and the USB-C plug"}
+    thickness: {value: 1.8, status: assumed}
+    reach: {value: 1.0, status: assumed, note: "how far onto the board the fin comes. The Pi's parts start further in than this near the holes. VERIFY by eye on the board"}
+    gap: {value: 0.3, status: assumed, note: "between the fin and the PCB's top face"}
+  screen_rim: {value: 1.2, status: assumed, note: "locating rim around the screen PCB, under the lid's skin. On the two long sides it runs down to the frame's top face and stops the frame there"}
+  screen_latch:              # the screen frame (screen_retainer) clicks into the lid: no screws, no inserts
+    offset_x: {value: 3.0, status: assumed, note: "latch centre, from the screen PCB's centre toward the USB end: keeps the back wall of the latch clear of the GPIO header's last pins"}
+    root_half: {value: 3.0, status: assumed, note: "half width of the block that joins the two arms of a side to the frame"}
+    arm_length: {value: 14.0, status: assumed}
+    arm_thickness: {value: 1.6, status: assumed, note: "the arms lie flat on the bed, layers along the arm: 0.9 of flex is ~1.6 % strain at the root"}
+    arm_slot: {value: 1.5, status: assumed, note: "gap between an arm and the frame: room for the arm to move in"}
+    nub_length: {value: 5.0, status: assumed}
+    catch: {value: 1.2, status: assumed, note: "how far the nub stands out from the arm; 0.9 of it ends up under the lid's bar"}
+    post_gap: {value: 0.3, status: assumed, note: "between an arm and the lid wall it clicks into"}
+    post_thickness: {value: 2.0, status: assumed}
+    bar: {value: 2.0, status: assumed, note: "height of the bar under each window (the part the nub hooks over); prints as a 6 mm bridge"}
+    play: {value: 0.2, status: assumed, note: "between the nub and the bar: how far the glass can sink below the lid face. The bridge sags about this much, so 0 would not click. Check with coupon_screen"}
+    window_margin: {value: 0.5, status: assumed, note: "window in the lid wall, each side of the nub"}
+    post_margin: {value: 3.0, status: assumed, note: "lid wall left beyond each window"}
+    gusset: {value: 2.0, status: assumed, note: "depth at the skin of the three ribs behind each lid wall"}
+    front_pad: {value: [4.0, 12.0], status: assumed, note: "two pads under the lid's skin, on the bare ends of the screen PCB's front (left of the circuit strip, right of the glass): they stop the screen sliding out of the sockets toward the face. VERIFY the board is bare there"}
+    front_pad_gap: {value: 0.1, status: assumed, note: "between those pads and the PCB's front face"}
   layout_top_face:           # positions in the global XY frame
     soc_vent_center: "= soc_center_xy (the fan holder too, when canakit_fan.fitted)"
     screen_pcb_origin_xy: {value: [46.5, 10.5], status: assumed, note: "lower-left of the screen PCB (landscape, pin strip on the left). Over the USB end + bay. With the fan fitted this keeps 0.8 mm between the screen rim and the fan's +X snap clip (ends x~44.3) so the clip can flex."}
   button_mount:              # side button, push-to-talk style (Joseph, 2026-12-04). Before: on the top face, right of the screen
     wall: {value: back, status: assumed, note: "back = the long wall on the GPIO side: the top edge when you read the screen, the left side when the case stands on its SD-card end. front / left / right also build, and case.py --check lists what the button then runs into"}
-    along: {value: 103.0, status: assumed, note: "stem centre along the wall (global x on the long walls, y on the end walls). In the port bay, between the Ethernet jack and the corner boss: the only 30 mm of that wall with nothing behind it"}
+    along: {value: 103.0, status: assumed, note: "stem centre along the wall (global x on the long walls, y on the end walls). In the port bay, between the Ethernet jack and the end wall: the only 30 mm of that wall with nothing behind it"}
     z: "= split_z - button.hole_size / 2 (7.8). The hole is a U-slot whose top is the split, and the lid closes it, so the PCB drops in from above with the plunger already in the slot"
     flip: {value: false, status: assumed, note: "true turns the PCB end for end. false on the back wall = header end toward the Pi"}
     recess: {value: 3.1, status: derived, formula: "(header_top_from_pcb_bottom 6.0 - 0.32 + 1.27 = plug top 6.95, up to 7.3 if the '6.' is 6.3) - cap base 6.9 + 0.3 clearance + wall 2.4", note: "how far the cap base sits behind the wall's outer face. 0 (Joseph's rule: base flush with the face) would put the Dupont plug inside the wall. With 3.1 the cap stands 3.9 proud instead of 7.0"}

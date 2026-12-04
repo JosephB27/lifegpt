@@ -19,9 +19,9 @@ Raw notes kept close to verbatim, with how each one is used. Numbers live in `ha
 > "These screws are hexagons. From one edge of the hexagon to another, it's 2.8 mm. Every side is congruent. If we can find a way to wedge those into a small indent, we can screw the screen right into there. We have the screws already."
 > "Assume the hex piece is around 0.5–1 cm."
 
-→ `hex_standoff.across_flats = 2.8` (measured), across corners 3.23 (derived), `length = 5.3` (from the side sketch below: 9.6 − 4.3). Hex sockets printed at 3.0 across flats (snug, anti-rotation), 3.0 deep, flats parallel to the PCB long edge. Test with `coupon_hex` (2.9 / 3.0 / 3.1).
+→ `hex_standoff.across_flats = 2.8` (measured), across corners 3.23 (derived), `length = 5.3` (from the side sketch below: 9.6 − 4.3). Hex sockets printed at 3.0 across flats (push fit, anti-rotation), 3.0 deep, flats parallel to the PCB long edge. Test with `coupon_hex` (2.9 / 3.0 / 3.1).
 
-Interpretation in v1 CAD: the hex pieces are standoffs on the back of the screen PCB. Their tips drop into hex sockets in `screen_retainer`, and screws go through the retainer into the standoffs. The retainer screws to two heat-set bosses in the lid.
+Interpretation in v1 CAD: the hex pieces are standoffs on the back of the screen PCB, held on by the screen's own four screws. Their tips push into blind hex sockets in the corners of the screen frame (`screen_retainer`), and the frame clicks into the lid. See "No screws" below. Until Dec 4 the frame was a plate screwed to two heat-set bosses in the lid.
 
 ## Button: DIYables Button Module
 
@@ -68,6 +68,24 @@ Scaled off the photos, so `assumed` until Joseph measures them: button board 12.
 4. **Screen.** Real board size, glass 2.9 thick, standoffs 5.3, screw heads below the lid skin, a relief over the circuit strip. The lid height did not change.
 
 Items 2 and 3 depart from Joseph's notes above. They are open question 28.
+
+## No screws, and the power port (Dec 4)
+
+> "You haven't modeled anywhere for the USB-C power cord to connect to the Raspberry Pi, please do that. The other I/O can be left but the USB-C at least needs to be exposed."
+
+→ There was an opening, 12.0 × 7.0, but it only cleared the plug's metal tip. The socket's mouth is 4.55 behind the wall's outer face and the tip is 6.65 long, so the plug's grip has to go 4.05 into the wall, and a grip is up to 12.35 × 6.5. The opening is now 13.95 × 8.1 with rounded corners and a flare (`raspberry_pi_4b.ports.usb_c_power`). Not measured: the CanaKit plug's grip and how far the socket stands past the board edge (assumed 1.2). The other openings were left alone.
+
+> "The problem here is that you're assuming that I have screws, but I don't. We need to build it so that this 3D model can click into itself from just the 3D print. Essentially, what we have to do is build a frame for the LCD screen that can fit the screws so that the hex nuts, we can just push them into a hole, and then you have the measurements for them. They need to be able to push into corner holes, and that way we can screw them in. I don't have any heat sets, and I don't have any extra screws. I have the four screws from the screen. They'll go into its bracket, and then you need to make sure that the bracket can affix onto the main front part of this 3D model using only whatever 3D-printed stuff, basically only 3D-printed components."
+
+→ `case_v1.fasteners`: none. Three joints changed, all `assumed` until their coupons are printed:
+
+| Was | Now |
+|---|---|
+| Retainer plate screwed to 2 heat-set bosses in the lid | Frame with 4 corner hex sockets the standoffs push into; 2 spring arms per long side click into latch walls in the lid (`screen_latch`) |
+| Lid on 4 corner columns, M2.5 × 8 into inserts | 4 tongues on the lid's end walls click under a lip in the shell; coin slot to open (`lid_snap`, `pry_notch`) |
+| Pi on 4 standoffs with inserts, M2.5 × 6 | 4 pegs through the Pi's holes; 4 lid fins just above the board keep it on them (`locating_peg`, `pi_hold_down`) |
+
+The only screws in the build are the screen's own four, and they stay where Waveshare put them.
 
 ## Raspberry Pi 4 + CanaKit fan
 
