@@ -44,6 +44,8 @@ None to buy. The case uses no heat-set inserts and no screws of its own (Joseph,
 
 ## Assembly
 
+A picture of every step, and which header pin each of the 11 wires goes on: `hardware/viewer/lifegpt-case-viewer.html`, Assembly tab.
+
 1. microSD card into the Pi first. The slot is not reachable once the Pi is in the shell.
 2. Pi into the shell: its four holes go down over the four pegs, kit heatsinks on. Nothing holds it yet; the lid's four fins do, once it is closed. No fan in v1 (`canakit_fan.fitted: false`). With it set to `true`: fan into the CanaKit-style holder in the lid, pushed up until the 4 clips snap under it, with the corner posts in the R2.6 holes.
 3. Screen: push its four hex standoffs into the frame's corner sockets (or push loose standoffs into the sockets first and screw the screen onto them with its four screws: same result). Plug the screen's cable in; it leaves through the cut in the frame's short side. Lid face-down, screen in (glass through the window), press the frame until the four nubs click into the lid's latch walls. To take it out: squeeze the two nubs of one long side in through the windows and lift that side.
