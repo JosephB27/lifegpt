@@ -12,7 +12,7 @@
 
 | Part | Orientation | Notes |
 |---|---|---|
-| `lid` | **face-down** (outer face on the bed) | Makes the glass-flush surface perfectly flat. The fan clips print vertically (layer lines along their length), so they flex instead of snapping |
+| `lid` | **face-down** (outer face on the bed) | Makes the glass-flush surface perfectly flat. With the fan holder turned on, its clips print vertically (layer lines along their length), so they flex instead of snapping |
 | `bottom_shell` | floor on the bed | |
 | `screen_retainer` | hex sockets facing up | Sockets print as clean hexes |
 | coupons | flat | Print these first |
@@ -36,9 +36,9 @@ After each change: `python3 hardware/cad/case.py` regenerates everything.
 ## Assembly
 
 1. Press the heat-set inserts: 4 into the shell standoffs, 4 into the shell corner bosses, 2 into the lid retainer bosses.
-2. Pi into the shell on its 4 standoffs (M2.5 × 6). Fan into the CanaKit-style holder in the lid: push it up until the 4 clips snap under it, with the corner posts in the R2.6 holes.
+2. Pi into the shell on its 4 standoffs (M2.5 × 6), kit heatsinks on. No fan in v1 (`canakit_fan.fitted: false`). With it set to `true`: fan into the CanaKit-style holder in the lid, pushed up until the 4 clips snap under it, with the corner posts in the R2.6 holes.
 3. Screen face-down into the lid pocket (glass through the window). Retainer over the standoffs (hexes into the sockets), screws through the retainer into the standoffs, retainer tabs screwed to the lid bosses.
 4. Button: cap off, slide the PCB into the rails from the open end with the header toward the inside, push the cap on through the 5.4 hole from outside.
 5. Mic into the lower USB 2.0 port (it sits behind the front-wall grille). SSD cable through the end-wall slot.
 6. Wire per `WIRING.md`. Close the lid (alignment lip into the shell), 4× M2.5 × 8 from the top.
-7. Thermal check: 10 questions back-to-back, `vcgencmd measure_temp` should stay < 70 °C and `vcgencmd get_throttled` should read `0x0`.
+7. Thermal check: 10 questions back-to-back, `vcgencmd measure_temp` should stay < 70 °C and `vcgencmd get_throttled` should read `0x0`. v1 has no fan, so this is the test that decides it: if it throttles, set `canakit_fan.fitted: true` and reprint the lid.

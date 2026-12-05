@@ -6,7 +6,7 @@ An offline survival assistant on a Raspberry Pi 4. Hold the button, ask out loud
 
 | Part | Item |
 |---|---|
-| Computer | Raspberry Pi 4 Model B 4GB + CanaKit 30 mm fan |
+| Computer | Raspberry Pi 4 Model B 4GB (CanaKit kit; its 30 mm fan is left out of case v1) |
 | Screen | Waveshare 2inch LCD Module (ST7789V, 240×320 IPS, SPI) |
 | Button | DIYables Button Module (one of a 5-pack) |
 | Mic | Kinobo Mini USB Microphone |
