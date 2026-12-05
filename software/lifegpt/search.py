@@ -31,7 +31,7 @@ class FieldArchive:
         db = os.path.join(folder, "field_archive.db")
         if not os.path.exists(db):  # sqlite would silently create an empty file here
             raise FileNotFoundError(f"field_archive.db not found in {os.path.abspath(folder)} "
-                                    "(gunzip -c field_archive.db.gz > field_archive.db)")
+                                    "(bash data/fetch_data.sh, or gunzip -c field_archive.db.gz > field_archive.db)")
         self.con = sqlite3.connect(db, check_same_thread=False)
         self.meta = dict(self.con.execute("SELECT key, value FROM meta"))
         self.vecs = None
@@ -42,13 +42,17 @@ class FieldArchive:
                 # float16 on disk, memory-mapped; ~68 MB for the core profile
                 self.vecs = np.load(os.path.join(folder, ef), mmap_mode="r")
             except Exception as e:  # no model on disk yet, or fastembed missing: keyword search still works
-                print(f"search: vectors off, keyword only. Run search.py --fetch-model once online. ({e})",
+                print(f"search: vectors off, keyword only. Run data/fetch_data.sh once online. ({e})",
                       file=sys.stderr)
+
+    @staticmethod
+    def _terms(q):
+        return [t for t in re.findall(r"[a-z0-9]+", q.lower()) if len(t) > 2 and t not in STOPWORDS]
 
     def _fts(self, q, k):
         """Keyword search. Returns [(entry_id, chunk_id)]: best entry first, each with its best passage."""
-        terms = [t for t in re.findall(r"[a-z0-9]+", q.lower()) if len(t) > 2 and t not in STOPWORDS]
-        if not terms:  # "what should I do": no topic, and matching on "should" would show three random cards
+        terms = self._terms(q)
+        if not terms:
             return []
         # top k chunks by bm25, each score scaled by the entry's priority (2.5 .. 8.5): on its own bm25
         # puts "Coagulopathy" above "External Bleeding (First Aid)" for "how do I stop heavy bleeding"
@@ -92,6 +96,8 @@ class FieldArchive:
         return out
 
     def search(self, q, k=3, pool=40):
+        if not self._terms(q):  # "what should I do": no topic. Keywords would match on "should", and vectors
+            return []           # always return their nearest 3, so either way it is three random cards
         score, passage = {}, {}
         for lst in (self._fts(q, pool), self._vec_entries(q, pool)):  # reciprocal rank fusion, per entry
             for rank, (eid, cid) in enumerate(lst):

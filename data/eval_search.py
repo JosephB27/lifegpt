@@ -82,6 +82,8 @@ HELD = [
 
 if __name__ == "__main__":
     fa = FieldArchive()
+    if "--keyword-only" in sys.argv:
+        fa.vecs = None
     print("vectors:", "on" if fa.vecs is not None else "off (keyword only)")
     for name, qs in (("tune", TUNE), ("held", HELD)):
         top1 = top3 = 0

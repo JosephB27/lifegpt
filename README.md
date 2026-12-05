@@ -16,8 +16,8 @@ An offline survival assistant on a Raspberry Pi 4. Hold the button, ask out loud
 
 **Laptop (no hardware):**
 ```bash
-pip install pillow numpy pyyaml requests
-gunzip -c field_archive.db.gz > data/field_archive.db
+pip install pillow numpy pyyaml requests fastembed
+bash data/fetch_data.sh              # library + embeddings + query model, 445 MB (needs gh, logged in)
 cd software
 python3 -m lifegpt --sim             # frames -> software/sim_frames/latest.png
 python3 -m unittest discover tests   # 62 tests, ~4 s, no hardware or library file needed
@@ -27,8 +27,8 @@ In the sim, Enter = press, Enter again = release (then type the question), `t` +
 **Pi** (any user name, any folder):
 ```bash
 git clone https://github.com/JosephB27/lifegpt.git && cd lifegpt
+gh auth login                                     # once, so setup can download the library
 bash software/scripts/setup_pi.sh                 # 30-60 min, the only step that needs internet
-gunzip -c field_archive.db.gz > data/field_archive.db
 .venv/bin/python software/scripts/test_display.py
 .venv/bin/python software/scripts/test_button.py
 bash software/scripts/test_mic.sh
