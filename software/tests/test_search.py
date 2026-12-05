@@ -139,10 +139,23 @@ class Vectors(unittest.TestCase):
             first, second, third = [h["title"] for h in fa.search("purify creek water")]
             vecs = np.eye(6, 384, dtype=np.float16)
             last_chunk = TITLES.index(third) * 2 + 1                         # 0-based row of its second chunk
-            fa.vecs, fa.model = vecs, FakeEmbedder(np.asarray(vecs[last_chunk], dtype=np.float32))
+            q = vecs[last_chunk] + 0.5 * vecs[TITLES.index(first) * 2]       # vector order: third, first, second
+            fa.vecs, fa.model = vecs, FakeEmbedder(np.asarray(q, dtype=np.float32))
             hits = fa.search("purify creek water")
             self.assertEqual([h["title"] for h in hits][:2], [first, third])  # found by both, so it moves up
             self.assertEqual(hits[1]["chunk_id"], last_chunk)                # shown with its keyword passage
+
+    def test_vectors_outweigh_keywords_when_the_two_disagree(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            make_library(tmp, meta=[("query_prefix", "")])
+            fa = FieldArchive(tmp)
+            self.addCleanup(fa.con.close)
+            first, second, third = [h["title"] for h in fa.search("purify creek water")]
+            vecs = np.eye(6, 384, dtype=np.float16)
+            row = lambda title: vecs[TITLES.index(title) * 2].astype(np.float32)
+            fa.vecs, fa.model = vecs, FakeEmbedder(row(third) + 0.5 * row(second) + 0.1 * row(first))
+            # keywords say first, second, third and vectors say the reverse. Equal weights would keep `first` on top
+            self.assertEqual([h["title"] for h in fa.search("purify creek water")], [third, second, first])
 
 
 class InSync(unittest.TestCase):

@@ -32,7 +32,7 @@ cmake --build whisper.cpp/build -j4 --target whisper-cli
 bash whisper.cpp/models/download-ggml-model.sh tiny.en
 bash whisper.cpp/models/download-ggml-model.sh base.en   # optional, more accurate
 
-echo "== library: field_archive.db + embeddings + query model (445 MB into data/, from the data-v1 release)"
+echo "== library: field_archive.db + embeddings + query model (421 MB into data/, from the data-v2 release)"
 bash "$REPO/data/fetch_data.sh" \
   || echo "!! could not fetch it. Log in with 'gh auth login', then: bash data/fetch_data.sh"
 
