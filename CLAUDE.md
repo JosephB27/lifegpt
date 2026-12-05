@@ -34,6 +34,9 @@ hardware/
   cad/make_plate.py           all STLs on one plate, in print orientation -> out/lifegpt_case_plate.3mf (256 x 256, P1S)
   cad/render_preview.py       PNG previews of the STLs (no CAD GUI needed)
   cad/out/                    last generated STL/STEP (regenerate, don't hand-edit)
+  viewer/                     the case viewer page: 3D model, a picture for every assembly step, wire-by-wire header map
+    lifegpt-case-viewer.html  the page (three.js from a CDN; published as a private claude.ai artifact, so it has no <html>/<body> of its own)
+    make_data.py              -> case-data.js: the STL triangles, stand-ins, marked points and numbers the page reads
 software/
   lifegpt/                    the app (Python package)
     app.py                    state machine + render loop (python -m lifegpt [--sim])
@@ -114,6 +117,7 @@ python3 hardware/cad/case.py --check      # dimensions report + warnings only
 python3 hardware/cad/verify_fit.py        # solid check: overlaps, Pi drop-in, frame and lid click in (~20 s). Run after any case change
 python3 hardware/cad/make_plate.py        # one .3mf with every part on a 256 x 256 plate (after case.py)
 python3 hardware/cad/render_preview.py    # PNG previews
+python3 hardware/viewer/make_data.py      # case-data.js for the viewer page (after case.py), then open hardware/viewer/lifegpt-case-viewer.html
 
 # Software on a laptop
 pip install pillow numpy pyyaml requests fastembed

@@ -1,0 +1,1094 @@
+<title>lifegpt Case Viewer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+  :root {
+    --bg: #f3f2ec; --panel: #fbfaf6; --ink: #1b1c17; --muted: #5f6156; --line: #d9d7cc;
+    --accent: #1f5fd1; --amber: #8f5400; --amber-bg: #fbefd6; --amber-line: #e3b25a;
+    --c-canvas: #e8e7de; --c-lid: #cfcec2; --c-shell: #b7b6a9; --c-retainer: #a3a494; --c-edge: #4a4b42;
+    --c-cap: #c4281c; --c-glass: #0c0d0e; --c-board: #2f6fde; --c-switch: #26272b; --c-plug: #d9930f;
+    --c-pi: #6d8a6f; --c-metal: #9b9c98; --c-cord: #34363b; --on-cap: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e0f0d; --panel: #171815; --ink: #ecebe3; --muted: #a3a497; --line: #2c2e28;
+      --accent: #7aa7ff; --amber: #f2b04a; --amber-bg: #2a2110; --amber-line: #6b4d12;
+      --c-canvas: #151613; --c-lid: #8e9082; --c-shell: #777a6c; --c-retainer: #63665a; --c-edge: #14150f;
+      --c-cap: #e0372a; --c-glass: #050506; --c-board: #4f86f0; --c-switch: #1c1d20; --c-plug: #f2b04a;
+      --c-pi: #5d7c62; --c-metal: #a9aaa5; --c-cord: #d6d5cc;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e0f0d; --panel: #171815; --ink: #ecebe3; --muted: #a3a497; --line: #2c2e28;
+    --accent: #7aa7ff; --amber: #f2b04a; --amber-bg: #2a2110; --amber-line: #6b4d12;
+    --c-canvas: #151613; --c-lid: #8e9082; --c-shell: #777a6c; --c-retainer: #63665a; --c-edge: #14150f;
+    --c-cap: #e0372a; --c-glass: #050506; --c-board: #4f86f0; --c-switch: #1c1d20; --c-plug: #f2b04a;
+    --c-pi: #5d7c62; --c-metal: #a9aaa5; --c-cord: #d6d5cc;
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "IBM Plex Sans", system-ui, sans-serif; }
+  .page {
+    max-width: 1200px; margin: 0 auto;
+    padding: 28px max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px));
+  }
+  .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+  header { margin-bottom: 20px; }
+  .eyebrow { font: 500 13px/1.3 "IBM Plex Mono", ui-monospace, monospace; color: var(--muted); letter-spacing: .04em; }
+  h1 { font-size: 28px; line-height: 1.15; font-weight: 600; margin: 6px 0 6px; letter-spacing: -.01em; }
+  header p { margin: 0; color: var(--muted); max-width: 62ch; }
+  h2 { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 28px; align-items: start; }
+  .view { position: sticky; top: 16px; }
+  @media (max-width: 920px) {
+    .grid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+    .view { position: static; }
+  }
+
+  .stage {
+    position: relative; height: clamp(300px, 56vh, 620px);
+    background: var(--c-canvas); border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
+  }
+  .stage canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; outline-offset: -3px; }
+  .stage canvas:active { cursor: grabbing; }
+  .stage img { display: none; width: 100%; height: 100%; object-fit: contain; }
+  .stage .still { display: none; position: absolute; left: 12px; bottom: 10px; font-size: 13px; color: var(--muted); }
+  .stage.nogl canvas { display: none; }
+  .stage.nogl img, .stage.nogl .still { display: block; }
+  .nogl ~ .controls { display: none; }
+
+  .controls { margin-top: 12px; display: grid; gap: 12px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+  button.preset {
+    font: 500 14px/1 "IBM Plex Sans", system-ui, sans-serif; color: var(--ink); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 8px; padding: 11px 14px; cursor: pointer;
+  }
+  button.preset:hover { border-color: var(--muted); }
+  button.preset[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; }
+  .lift { display: flex; align-items: center; gap: 10px; flex: 1 1 260px; min-width: 0; font-size: 14px; }
+  .lift input { flex: 1; min-width: 80px; accent-color: var(--accent); height: 28px; }
+  .lift output { width: 5ch; text-align: right; font: 500 14px "IBM Plex Mono", ui-monospace, monospace; }
+  .toggle { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; padding: 6px 0; }
+  .toggle input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); margin: 0; padding: 0; list-style: none; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; border: 1px solid var(--line); }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .card + .card { margin-top: 16px; }
+  .differs { border-color: var(--amber-line); background: var(--amber-bg); }
+  .differs h2 { color: var(--amber); }
+  .differs ol { margin: 0; padding-left: 20px; }
+  .differs li + li { margin-top: 10px; }
+  .differs b { font-weight: 600; }
+  .differs p { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+
+  .facts h3 { font-size: 15px; font-weight: 600; margin: 18px 0 2px; }
+  .facts h3:first-of-type { margin-top: 0; }
+  .fact { padding: 9px 0; border-top: 1px solid var(--line); }
+  .fact .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .fact .label { font-size: 14px; color: var(--muted); }
+  .fact .value { font: 500 15px/1.4 "IBM Plex Mono", ui-monospace, monospace; margin-top: 1px; overflow-wrap: anywhere; }
+  .chip { flex: none; font: 500 11px/1 "IBM Plex Mono", ui-monospace, monospace; letter-spacing: .04em; padding: 4px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .chip.measured { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+  .chip.assumed { background: var(--amber-bg); border-color: var(--amber-line); color: var(--amber); }
+  .key { margin: 14px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); display: grid; gap: 6px; }
+  .key .chip { margin-right: 8px; }
+  .next { font-size: 14px; margin: 0; padding-left: 20px; }
+  .next li + li { margin-top: 4px; }
+  a { color: var(--accent); }
+  .more { margin: 12px 0 0; font-size: 14px; }
+  code { font: 500 .92em "IBM Plex Mono", ui-monospace, monospace; }
+  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+
+  /* tabs: the model stays on screen in both; the right-hand column changes */
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 0 0 20px; }
+  .tab {
+    font: 600 15px/1 "IBM Plex Sans", system-ui, sans-serif; color: var(--muted); background: none; cursor: pointer;
+    border: 0; border-bottom: 2px solid transparent; padding: 12px 14px; margin-bottom: -1px;
+  }
+  .tab:hover { color: var(--ink); }
+  .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+  .grid.asm { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+  @media (max-width: 920px) {
+    /* the model rides along at the top while the steps scroll under it */
+    .grid.asm { display: block; }
+    .grid.asm .view { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding: 8px 0 10px; margin-bottom: 14px; }
+    .grid.asm .stage { height: clamp(180px, 32vh, 300px); }
+    .grid.asm .controls { display: none; }
+  }
+
+  .asm-col { min-width: 0; }
+  .asm-col .card ul { margin: 0; padding-left: 20px; font-size: 15px; }
+  .asm-col .card li + li { margin-top: 4px; }
+  .asm-col .card p { margin: 0; font-size: 15px; }
+  .asm-col .card p + p { margin-top: 8px; }
+  .asm-col .differs p { color: var(--ink); }
+  .steps { list-style: none; margin: 20px 0 0; padding: 0; }
+  .step { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; padding: 22px 0; border-top: 1px solid var(--line); }
+  .step .num { font: 500 22px/1.25 "IBM Plex Mono", ui-monospace, monospace; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .step.on .num { color: var(--accent); }
+  .step .body { min-width: 0; max-width: 64ch; }
+  .step h3 { font-size: 19px; line-height: 1.25; font-weight: 600; margin: 0 0 4px; text-wrap: balance; }
+  .step .parts { font-size: 14px; color: var(--muted); margin: 0 0 12px; }
+  .step .sub { margin: 0; padding-left: 22px; list-style: lower-alpha; display: grid; gap: 8px; }
+  .step .sub li::marker { color: var(--muted); font-weight: 500; }
+  .step .note { margin: 12px 0 0; font-size: 15px; }
+  .step .note > b { font: 500 12px/1 "IBM Plex Mono", ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-right: 8px; }
+  .step .warn { margin: 12px 0 0; padding: 10px 12px; font-size: 15px; background: var(--amber-bg); border: 1px solid var(--amber-line); border-radius: 8px; }
+  .step .warn b { color: var(--amber); }
+  button.pose {
+    margin-top: 14px; font: 500 14px/1 "IBM Plex Sans", system-ui, sans-serif; color: var(--accent); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 8px; padding: 11px 14px; cursor: pointer;
+  }
+  button.pose:hover { border-color: var(--accent); }
+  button.pose[aria-pressed="true"] { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+  @media (max-width: 520px) { .step { grid-template-columns: 26px minmax(0, 1fr); column-gap: 8px; } .step .num { font-size: 18px; } }
+
+  /* a picture per step: the model, posed, with numbered markers */
+  figure { margin: 14px 0 0; }
+  .shot .pic { position: relative; aspect-ratio: 8 / 5; max-width: 100%; background: var(--c-canvas); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .shot canvas, .shot .pic svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+  .shot .pic line { stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  .mk, .mklist .n { border-radius: 50%; background: var(--accent); color: var(--bg); font-family: "IBM Plex Mono", ui-monospace, monospace; font-weight: 500; text-align: center; }
+  .mk { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; font-size: 13px; line-height: 24px; box-shadow: 0 0 0 2px var(--panel); }
+  .mklist { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px 16px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); font-size: 14px; }
+  .mklist li { display: flex; gap: 8px; align-items: flex-start; }
+  .mklist .n { flex: none; width: 20px; height: 20px; font-size: 12px; line-height: 20px; }
+  figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; }
+  .step .sub + figure, .step figure + .sub, .step .warn + .sub { margin-top: 16px; }
+
+  /* wiring: line drawings of the two boards, the header map, one row per wire */
+  .dia .art { display: block; width: 100%; max-width: 300px; height: auto; }
+  .art .o { fill: var(--panel); stroke: var(--ink); stroke-width: 1.5; }
+  .art .k rect, .art rect.k { fill: var(--muted); }
+  .art .w path { fill: none; stroke: var(--muted); stroke-width: 2.5; stroke-linecap: round; }
+  .art text { font: 500 12px "IBM Plex Mono", ui-monospace, monospace; fill: var(--ink); text-anchor: end; }
+  .art .left text { text-anchor: start; }
+  .scroll { overflow-x: auto; margin-top: 14px; }
+  .pins { display: block; width: 100%; min-width: 460px; height: auto; }
+  .pins .hdr { fill: none; stroke: var(--muted); }
+  .pins .pin rect { fill: var(--panel); stroke: var(--line); }
+  .pins text { font: 500 11px "IBM Plex Mono", ui-monospace, monospace; fill: var(--muted); text-anchor: middle; }
+  .pins text.cap { font-size: 12px; }
+  .pins line { stroke: var(--muted); stroke-width: 1.5; }
+  .pins .s rect, .pins .s line { fill: var(--accent); stroke: var(--accent); }
+  .pins .s text { fill: var(--bg); }
+  .pins .b rect, .pins .b line { fill: var(--c-cap); stroke: var(--c-cap); }
+  .pins .b text { fill: var(--on-cap); }
+  .pins .v rect { fill: var(--amber-bg); stroke: var(--amber-line); }
+  .pins .v text, .pins text.five { fill: var(--amber); }
+  .pins .dim { opacity: .38; }
+  .pinkey { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); margin: 8px 0 0; padding: 0; list-style: none; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; border: 1px solid var(--line); }
+  .sw.s { background: var(--accent); border-color: var(--accent); }
+  .sw.b { background: var(--c-cap); border-color: var(--c-cap); }
+  .sw.v { background: var(--amber-bg); border-color: var(--amber-line); }
+  .wirelist { list-style: none; margin: 14px 0 0; padding: 0; border-top: 1px solid var(--line); }
+  .wirelist li { display: grid; grid-template-columns: 50px 78px 166px minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .tag { justify-self: start; font: 500 13px/1 "IBM Plex Mono", ui-monospace, monospace; padding: 5px 7px; border-radius: 6px; }
+  .tag.s { background: var(--accent); color: var(--bg); }
+  .tag.b { background: var(--c-cap); color: var(--on-cap); }
+  .pinno { font: 500 15px/1.2 "IBM Plex Mono", ui-monospace, monospace; white-space: nowrap; }
+  .mini { display: block; width: 166px; height: 22px; }
+  .mini rect { fill: var(--line); }
+  .mini rect.s { fill: var(--accent); }
+  .mini rect.b { fill: var(--c-cap); }
+  .where { font-size: 14px; line-height: 1.35; }
+  .where small { display: block; font-size: 13px; color: var(--muted); }
+  @media (max-width: 560px) {
+    .wirelist li { grid-template-columns: 50px minmax(0, 1fr); }
+    .wirelist .mini, .wirelist .where { grid-column: 1 / -1; }
+  }
+  pre.term { margin: 14px 0 0; padding: 12px 14px; border-radius: 8px; overflow-x: auto; background: var(--ink); color: var(--bg); font: 500 13px/1.6 "IBM Plex Mono", ui-monospace, monospace; }
+  .term .c { opacity: .6; }
+</style>
+
+<div class="page">
+  <header>
+    <div class="eyebrow">lifegpt · case v1 · built 2026-12-04</div>
+    <h1>Case that clicks together</h1>
+    <p>No screws and no inserts: the lid, the Pi and the screen frame are held by printed clips. The USB-C power cord plugs in through the front edge. Drag to turn it, pinch or scroll to zoom.</p>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Pages">
+    <button class="tab" id="tab-model" role="tab" data-tab="model" aria-controls="numbers" aria-selected="true">Model and numbers</button>
+    <button class="tab" id="tab-assembly" role="tab" data-tab="assembly" aria-controls="panel-assembly" aria-selected="false">Assembly</button>
+  </div>
+
+  <div class="grid" id="grid">
+    <section class="view" aria-label="3D view">
+      <div class="stage" id="stage">
+        <canvas id="gl" tabindex="0" role="img" aria-label="3D model of the lifegpt case: a 134.5 by 67.5 by 38 mm box with the screen window in the lid and a round red button cap in a recess on the long back wall, and the USB-C power opening near one end of the long front wall"></canvas>
+        <img src="case-preview.png" alt="Six still views: the case closed, held upright, from the power side with the cord plugged in, the bottom shell, the lid from below, and the screen frame">
+        <span class="still">The 3D view needs WebGL. This is a still picture.</span>
+      </div>
+      <div class="controls">
+        <div class="presets" role="group" aria-label="View">
+          <button class="preset" data-view="reading" aria-pressed="true">Reading</button>
+          <button class="preset" data-view="upright" aria-pressed="false">Held upright</button>
+          <button class="preset" data-view="side" aria-pressed="false">Button side</button>
+          <button class="preset" data-view="close" aria-pressed="false">Button close-up</button>
+          <button class="preset" data-view="power" aria-pressed="false">Power side</button>
+          <button class="preset" data-view="port" aria-pressed="false">USB-C close-up</button>
+          <button class="preset" data-view="frame" aria-pressed="false">Screen frame</button>
+          <button class="preset" data-view="inside" aria-pressed="false">Inside the shell</button>
+          <button class="preset" data-view="wiring" aria-pressed="false">Wiring</button>
+        </div>
+        <div class="row">
+          <label class="lift">Lift the lid
+            <input id="lift" type="range" min="0" max="40" step="1" value="0">
+            <output id="liftOut" for="lift">0 mm</output>
+          </label>
+          <label class="lift">Pull the screen frame out
+            <input id="pull" type="range" min="0" max="16" step="1" value="0">
+            <output id="pullOut" for="pull">0 mm</output>
+          </label>
+        </div>
+        <div class="row">
+          <label class="toggle"><input id="ghost" type="checkbox"> See-through case</label>
+          <label class="toggle"><input id="cord" type="checkbox" checked> Power cord plugged in</label>
+        </div>
+        <ul class="legend" aria-label="Colours">
+          <li><i style="background: var(--c-cap)"></i>Button cap</li>
+          <li><i style="background: var(--c-board)"></i>Button and screen boards</li>
+          <li><i style="background: var(--c-switch)"></i>Switch</li>
+          <li><i style="background: var(--c-plug)"></i>Dupont plug</li>
+          <li><i style="background: var(--c-pi)"></i>Pi</li>
+          <li><i style="background: var(--c-cord)"></i>Power cord</li>
+          <li><i style="background: var(--c-retainer)"></i>Screen frame</li>
+          <li><i style="background: var(--c-glass)"></i>Glass</li>
+          <li><i style="background: var(--accent)"></i>Screen wires (Wiring view)</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="numbers" role="tabpanel" aria-labelledby="tab-model">
+      <div class="card">
+        <h2>How it goes together</h2>
+        <ol class="next">
+          <li>Push the four hex standoffs into the frame's corner sockets, then fix the screen to them with its own four screws.</li>
+          <li>Push the frame into the lid, glass first, until its four nubs click into the two latch walls.</li>
+          <li>Put the microSD card in, then drop the Pi onto its four pegs. Drop the button board into its cradle.</li>
+          <li>Plug in the jumpers and press the lid on. Four tongues click into the end walls, and four fins stop the Pi lifting.</li>
+          <li>To open: twist a coin in the slot at the SD end. To free the frame: squeeze its nubs in through the windows.</li>
+        </ol>
+        <p class="more"><a href="#assembly" id="toAssembly">Detailed steps are on the Assembly tab</a></p>
+      </div>
+
+      <div class="card differs">
+        <h2>Differs from your notes</h2>
+        <ol>
+          <li><b>The hole is an 8.4 round slot, not 5.4 square.</b> The 5.4 square is the boss under the cap's round head, and it stays outside the wall. The round plunger is what passes through.</li>
+          <li><b>The cap base sits 3.1 behind the wall face, not flush.</b> Flush would put the Dupont plug inside the wall. The cap now stands 3.9 out, not 7.0.</li>
+        </ol>
+        <p>To see both: Button close-up, lift the lid, turn on See-through.</p>
+      </div>
+
+      <div class="card facts" id="facts">
+        <h2>Numbers in this build (mm)</h2>
+        <div id="factRows"></div>
+        <ul class="key">
+          <li><span class="chip measured">measured</span>your calipers</li>
+          <li><span class="chip derived">derived</span>worked out from other numbers</li>
+          <li><span class="chip datasheet">datasheet</span>from the Pi drawing or the USB-C spec, not your part</li>
+          <li><span class="chip assumed">assumed</span>scaled off the photos, or a choice not yet tested in print</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>Measure next</h2>
+        <ul class="next">
+          <li>Power plug: width and height of the grip behind the metal tip</li>
+          <li>Pi: how far the USB-C socket sticks out past the board edge</li>
+          <li>Cap: head diameter, length of the square boss</li>
+          <li>Plunger: diameter of the round collar</li>
+          <li>Button board: width, and far end to the switch body</li>
+          <li>Header pins: height above the board's back (the sketch reads "6.")</li>
+          <li>Screen: glass height, and how far the screw heads sit below the glass</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="panel-assembly" class="asm-col" role="tabpanel" aria-labelledby="tab-assembly" hidden>
+      <div class="card differs">
+        <h2>Not printed yet</h2>
+        <p>Every click fit below is a number that has not been tested in plastic: the lid tongues, the frame nubs, the hex sockets, the button slot and the USB-C opening. Print the coupons first. Each step names the coupon that tests its fit.</p>
+      </div>
+
+      <div class="card">
+        <h2>Before you start</h2>
+        <ul>
+          <li>Printed parts: <code>bottom_shell</code>, <code>lid</code>, <code>screen_retainer</code> (the screen frame)</li>
+          <li>Raspberry Pi 4 with its heatsinks on, and the microSD card</li>
+          <li>Waveshare 2" screen with its four screws, four hex standoffs and 8-wire cable</li>
+          <li>Red button module with its cap, and three female-to-female jumper wires</li>
+          <li>Kinobo USB microphone</li>
+          <li>CanaKit USB-C power supply</li>
+          <li>A coin to open the lid, and a pin or paperclip to push a standoff back out</li>
+          <li>A small screwdriver, only if the standoffs are off the screen</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>Test on the bench first</h2>
+        <p>The microSD slot and the micro-HDMI ports cannot be reached once the case is closed. Flash the card and run <code>setup_pi.sh</code> with the Pi loose on the table.</p>
+        <p>Then wire the screen and button as in steps 7 to 9, still outside the case, and run <code>test_display.py</code>, <code>test_button.py</code> and <code>test_mic.sh</code>. Assemble only when all three pass.</p>
+      </div>
+
+      <ol class="steps">
+        <li class="step">
+          <div class="num">1</div>
+          <div class="body">
+            <h3>Put the microSD card in the Pi</h3>
+            <p class="parts">Pi, microSD card</p>
+            <figure class="shot" data-shot="sd" hidden>
+              <div class="pic"><canvas width="1440" height="900" role="img" aria-label="The Pi seen from underneath, with the microSD card sticking out of the short end opposite the USB and Ethernet jacks"></canvas></div>
+              <ol class="mklist">
+                <li><span class="n">1</span>microSD card, in the slot on the underside</li>
+                <li><span class="n">2</span>USB and Ethernet jacks, at the other end</li>
+              </ol>
+            </figure>
+            <ol class="sub">
+              <li>Turn the Pi over. The card slot is on the underside, at the short end opposite the USB ports.</li>
+              <li>Slide the card in with its gold contacts facing the board until it stops. It is a friction fit and does not click.</li>
+            </ol>
+            <p class="note"><b>Why now</b>The shell's end wall covers the slot. To change the card later you open the lid and lift the Pi out.</p>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="num">2</div>
+          <div class="body">
+            <h3>Lower the Pi onto its four pegs</h3>
+            <p class="parts">Bottom shell, Pi · fit tested by <code>coupon_usbc</code></p>
+            <figure class="shot" data-shot="pi" hidden>
+              <div class="pic"><canvas width="1440" height="900" role="img" aria-label="The Pi held level above the open shell, its USB-C socket over the opening in the front wall and its jacks over the empty space at the far end"></canvas></div>
+              <ol class="mklist">
+                <li><span class="n">1</span>Pegs on the shell floor, four in all</li>
+                <li><span class="n">2</span>USB-C opening in the front wall</li>
+                <li><span class="n">3</span>The Pi's USB-C socket, goes behind 2</li>
+                <li><span class="n">4</span>microSD card end</li>
+                <li><span class="n">5</span>USB and Ethernet jacks, over the empty bay</li>
+                <li><span class="n">6</span>40-pin header, along the back wall</li>
+              </ol>
+            </figure>
+            <ol class="sub">
+              <li>Set the shell on the table, open side up. Find the four round pegs on the floor (2.4 mm) and the USB-C opening in one long wall, 18 mm from one end. That wall is the front, and that end is the SD end.</li>
+              <li>Hold the Pi level, components up, with the SD card toward the SD end and the USB-C socket toward the opening. The USB and Ethernet jacks point into the empty space at the other end.</li>
+              <li>Lower it straight down so each mounting hole goes over its peg. The pegs stand 1.2 mm above the board when it is down.</li>
+            </ol>
+            <p class="note"><b>Check</b>The board sits flat on all four pegs and does not rock. Looking through the opening from outside, you see straight into the USB-C socket.</p>
+            <p class="note"><b>Expect</b>The Pi still lifts out. Four fins on the lid hold it down once the case is closed.</p>
+            <p class="note"><b>If it catches</b>The USB-C socket sticks out past the board edge. If it hits the front wall on the way down, stop and measure how far it sticks out. Do not force it.</p>
+            <button class="pose" data-view="inside" aria-pressed="false">Show this in the model</button>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="num">3</div>
+          <div class="body">
+            <h3>Push the screen's standoffs into the frame</h3>
+            <p class="parts">Screen with its standoffs and screws, screen frame, 8-wire cable · fit tested by <code>coupon_hex</code></p>
+            <figure class="shot" data-shot="standoffs" hidden>
+              <div class="pic"><canvas width="1440" height="900" role="img" aria-label="The screen held glass up over the frame, each of its four standoffs above a hex socket in a corner of the frame"></canvas></div>
+              <ol class="mklist">
+                <li><span class="n">1</span>Hex standoff on the back of the screen</li>
+                <li><span class="n">2</span>Hex socket in the frame, 3.0 mm across flats</li>
+                <li><span class="n">3</span>Cable socket on the back of the screen</li>
+                <li><span class="n">4</span>Cut in the frame's short side: the cable leaves here</li>
+              </ol>
+            </figure>
+            <ol class="sub">
+              <li>Lay the frame on the table with its four hex sockets facing up. Each is 3.0 mm across flats and 3.0 mm deep.</li>
+              <li>Hold the screen over it, glass up, so the four standoffs on its back point down. Turn it so the cable socket on the back sits over the cut in the frame's short side.</li>
+              <li>Line up each standoff's flats with its socket. If one is turned the wrong way, loosen its screw a quarter turn, turn the standoff, and tighten the screw again once it is seated.</li>
+              <li>Press down on the four corners of the board, not on the glass, until all four standoffs are fully in.</li>
+              <li>Plug the 8-wire cable into the socket on the back of the screen and lead it out through the cut.</li>
+            </ol>
+            <p class="note"><b>Standoffs loose?</b>Push each one into a socket first, lay the screen on top, and fix it with the four screws through its corner holes. The result is the same.</p>
+            <p class="note"><b>Check</b>Turn it over: the frame stays on the screen, and no standoff can spin. To get a standoff out again, push a pin through the small hole in the floor of its socket.</p>
+            <button class="pose" data-view="frame" data-pull="16" aria-pressed="false">Show this in the model</button>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="num">4</div>
+          <div class="body">
+            <h3>Click the frame into the lid</h3>
+            <p class="parts">Lid, screen on its frame · fit tested by <code>coupon_screen</code> with <code>screen_retainer</code></p>
+            <figure class="shot" data-shot="frame" hidden>
+              <div class="pic"><canvas width="1440" height="900" role="img" aria-label="The lid lying outer face down, with the screen on its frame held above the pocket between the two latch walls"></canvas></div>
+              <ol class="mklist">
+                <li><span class="n">1</span>Nub on a spring arm, two on each long side</li>
+                <li><span class="n">2</span>Window in the lid's latch wall: a nub clicks in here</li>
+                <li><span class="n">3</span>The cable leaves through the cut</li>
+              </ol>
+            </figure>
+            <ol class="sub">
+              <li>Lay the lid on a soft cloth, outer face down. Inside you see the stepped pocket for the screen and a latch wall along each long side of it, with windows for the frame's nubs.</li>
+              <li>Lower the screen in, glass first. The glass sits nearer one end of the board, so it lines up with the window only one way round.</li>
+              <li>Press on the frame beside the spring arms, both long sides at once, until all four nubs click into the windows. Do not press on the screen board.</li>
+            </ol>
+            <p class="note"><b>Check</b>From the outside the glass is flush with the lid face. Press it with a finger: it should not sink or rock.</p>
+            <p class="note"><b>To take it out</b>Squeeze the two nubs of one long side in through their windows and lift that side.</p>
+            <button class="pose" data-view="frame" aria-pressed="false">Show this in the model</button>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="num">5</div>
+          <div class="body">
+            <h3>Seat the button in the back wall</h3>
+            <p class="parts">Shell with the Pi in it, button module, cap, three jumper wires · fit tested by <code>coupon_button</code> and <code>coupon_button_mount</code></p>
+            <figure class="shot" data-shot="button_in" hidden>
+              <div class="pic"><canvas width="1440" height="900" role="img" aria-label="Seen from inside the shell: the button board held upright above its cradle on the back wall, switch toward the wall and header toward the Pi"></canvas></div>
+              <ol class="mklist">
+                <li><span class="n">1</span>Slot in the top edge of the back wall: the plunger drops in here</li>
+                <li><span class="n">2</span>Seat between the two ribs: the board stands on it</li>
+                <li><span class="n">3</span>Switch, facing the wall</li>
+                <li><span class="n">4</span>Header with its plug, pointing toward the Pi</li>
+              </ol>
+            </figure>
+            <ol class="sub">
+              <li>Pull the red cap straight off the switch.</li>
+              <li>Push the three jumper wires onto the module's header pins now. They are hard to reach once the board is seated. Note which wire is on VCC, which on OUT and which on GND; the names are printed beside the pins.</li>
+              <li>Find the cradle on the back wall, the long wall opposite the USB-C opening, between the Pi's Ethernet jack and the end wall. It is a slot open at the wall's top edge, two ribs, a seat and a post.</li>
+              <li>Hold the board upright with the switch facing the wall and the header toward the Pi.</li>
+              <li>Lower it between the two ribs so the plunger drops into the slot, the board rests on the seat and the post sits behind it.</li>
+              <li>From outside, push the cap back onto the switch through the wall. Its round head sits in the round recess and stands 3.9 mm out of the wall.</li>
+            </ol>
+            <figure class="shot" data-shot="button_cap" hidden>
+              <div class="pic"><canvas width="1440" height="900" role="img" aria-label="Seen from outside the back wall: the red cap in line with the round recess, ready to push onto the switch"></canvas></div>
+              <ol class="mklist">
+                <li><span class="n">1</span>Round recess in the back wall, seen from outside</li>
+                <li><span class="n">2</span>Cap: push it straight in onto the switch</li>
+              </ol>
+            </figure>
+            <p class="note"><b>Check</b>Press the cap: it clicks cleanly, springs back and does not rub the recess. The board does not rock. A rib on the lid holds it down once the case is closed.</p>
+            <button class="pose" data-view="cradle" aria-pressed="false">Show this in the model</button>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="num">6</div>
+          <div class="body">
+            <h3>Plug in the microphone</h3>
+            <p class="parts">Kinobo USB microphone</p>
+            <figure class="shot" data-shot="mic" hidden>
+              <div class="pic"><canvas width="1440" height="900" role="img" aria-label="The microphone in the lower USB port nearest the front wall, behind the grille"></canvas></div>
+              <ol class="mklist">
+                <li><span class="n">1</span>Microphone, in the lower port of the pair nearest the front wall</li>
+                <li><span class="n">2</span>Grille in the front wall</li>
+              </ol>
+            </figure>
+            <ol class="sub">
+              <li>The Pi's USB ports face the empty space at the end of the shell. Find the black pair (USB 2.0), the pair nearest the front wall.</li>
+              <li>Push the microphone into the lower port of that pair. It ends up behind the grille in the front wall.</li>
+            </ol>
+            <p class="note"><b>If there is no room</b>Lift the Pi off its pegs, plug the microphone in, and lower both together.</p>
+            <p class="note"><b>Later</b>The SSD goes in a blue USB 3.0 port, with its cable through the slot in the end wall.</p>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="num">7</div>
+          <div class="body">
+            <h3>Lay the lid open and find pin 1</h3>
+            <p class="parts">Shell with the Pi and button in it, lid with the screen in it</p>
+            <figure class="shot" data-shot="book" hidden>
+              <div class="pic"><canvas width="1440" height="900" role="img" aria-label="Seen from above: the shell with the Pi in it, and the lid lying face down behind the back wall. Wires run from the screen's socket in the lid and from the button's header to the Pi's 40-pin header along the back edge of the board"></canvas></div>
+              <ol class="mklist">
+                <li><span class="n">1</span>Screen's cable socket: its eight wires start here</li>
+                <li><span class="n">2</span>Pin 1 of the Pi's 40-pin header</li>
+                <li><span class="n">3</span>Button's header: its three wires start here</li>
+              </ol>
+            </figure>
+            <ol class="sub">
+              <li>Set the lid face down behind the shell, along the back wall, like an open book. The back of the screen faces up and its cable reaches the Pi.</li>
+              <li>Find the 40-pin header: the double row of pins along the Pi's back edge, right beside the back wall. Every wire in the case ends on it.</li>
+              <li>Find pin 1. It is at the SD card end of the header, on the row nearer the middle of the board.</li>
+              <li>Odd pins (1, 3, 5 … 39) run along that inner row. Even pins (2, 4, 6 … 40) run along the row at the board's edge. Count along from the SD end.</li>
+              <li>Each loose wire end is a single socket. It pushes straight down onto one pin.</li>
+            </ol>
+            <figure class="shot" data-shot="header" hidden>
+              <div class="pic"><canvas width="1440" height="900" role="img" aria-label="The header from above when all eleven wires are on: eight plugs from the screen and three from the button, with the first two pins of the edge row empty"></canvas></div>
+              <ol class="mklist">
+                <li><span class="n">1</span>Pin 1: inner row, SD card end</li>
+                <li><span class="n">2</span>Pins 2 and 4, the 5 V pins: these stay empty</li>
+              </ol>
+              <figcaption>The header when all eleven wires are on. Blue marks the screen's wires and red the button's. These are not the colours of your wires.</figcaption>
+            </figure>
+            <button class="pose" data-view="wiring" aria-pressed="false">Show this in the model</button>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="num">8</div>
+          <div class="body">
+            <h3>Screen: eight wires onto the header</h3>
+            <p class="parts">The screen's 8-wire cable, already plugged into the screen in step 3</p>
+            <ol class="sub">
+              <li>Look at the back of the screen. Beside the cable socket the board has eight names printed in this order: VCC, GND, DIN, CLK, CS, DC, RST, BL.</li>
+              <li>Take one name at a time. Follow its wire from the socket to the loose end, and push that end onto the pin shown below.</li>
+            </ol>
+            <figure class="dia">
+              <svg class="art" viewBox="0 0 250 170" role="img" aria-label="The cable socket on the back of the screen with the eight names printed beside it: VCC, GND, DIN, CLK, CS, DC, RST, BL">
+                <rect class="o" x="1" y="1" width="248" height="168" rx="6"/>
+                <rect class="o" x="96" y="20" width="34" height="130" rx="3"/>
+                <g class="k"><rect x="106" y="29.5" width="14" height="6"/><rect x="106" y="44" width="14" height="6"/><rect x="106" y="58.5" width="14" height="6"/><rect x="106" y="73" width="14" height="6"/><rect x="106" y="87.5" width="14" height="6"/><rect x="106" y="102" width="14" height="6"/><rect x="106" y="116.5" width="14" height="6"/><rect x="106" y="131" width="14" height="6"/></g>
+                <g class="w"><path d="M130 32.5H249M130 47H249M130 61.5H249M130 76H249M130 90.5H249M130 105H249M130 119.5H249M130 134H249"/></g>
+                <g class="names"><text x="86" y="37">VCC</text><text x="86" y="51.5">GND</text><text x="86" y="66">DIN</text><text x="86" y="80.5">CLK</text><text x="86" y="95">CS</text><text x="86" y="109.5">DC</text><text x="86" y="124">RST</text><text x="86" y="138.5">BL</text></g>
+              </svg>
+              <figcaption>Back of the screen: the eight names beside the cable socket. Go by the names printed on your board, not by wire colour.</figcaption>
+            </figure>
+            <div class="scroll">
+              <svg class="pins" id="map-s" viewBox="0 0 552 252" role="img" aria-label="The Pi's 40-pin header seen from above with the SD card end to the left. Screen wires: VCC on pin 1, GND on pin 6, BL on pin 12, RST on pin 13, DIN on pin 19, DC on pin 22, CLK on pin 23, CS on pin 24."></svg>
+            </div>
+            <ul class="pinkey">
+              <li><span class="sw s"></span>Screen, 8 wires</li>
+              <li><span class="sw b"></span>Button, 3 wires (next step)</li>
+              <li><span class="sw v"></span>5 V, leave empty</li>
+            </ul>
+            <ol class="wirelist" id="list-s" aria-label="Screen wires, one by one"></ol>
+            <p class="note"><b>Check</b>Eight wires on: four on the inner row (pins 1, 13, 19, 23) and four on the edge row (pins 6, 12, 22, 24).</p>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="num">9</div>
+          <div class="body">
+            <h3>Button: three wires onto the header</h3>
+            <p class="parts">The three jumper wires you put on the button in step 5</p>
+            <p class="warn"><b>Button VCC goes on pin 17 (3.3 V), never on pin 2 or 4 (5 V).</b> The module puts VCC on its OUT pin when pressed, and 5 V on a GPIO pin kills the Pi.</p>
+            <ol class="sub">
+              <li>The button board has three names printed beside its pins: VCC, OUT, GND. In step 5 you noted which wire is on which.</li>
+              <li>Push each wire onto the pin shown below. All three go on the inner row.</li>
+              <li>Count every wire once more from pin 1, screen and button, before any power goes in.</li>
+            </ol>
+            <figure class="dia">
+              <svg class="art" viewBox="0 0 250 170" role="img" aria-label="The button board with its cap off: three header pins at one end with VCC, OUT and GND printed beside them, and the square switch at the other end">
+                <rect class="o" x="92" y="30" width="146" height="110" rx="4"/>
+                <rect class="k" x="130" y="38" width="94" height="94" rx="4"/>
+                <circle class="o" cx="177" cy="85" r="27"/>
+                <rect class="o" x="167" y="75" width="20" height="20" rx="2"/>
+                <rect class="k" x="74" y="52" width="20" height="66" rx="2"/>
+                <g class="w"><path d="M74 63H16M74 85H16M74 107H16"/></g>
+                <g class="names left"><text x="99" y="67">VCC</text><text x="99" y="89">OUT</text><text x="99" y="111">GND</text></g>
+              </svg>
+              <figcaption>Button board, cap off: VCC, OUT and GND are printed beside the three pins. Check the print on yours.</figcaption>
+            </figure>
+            <div class="scroll">
+              <svg class="pins" id="map-b" viewBox="0 0 552 252" role="img" aria-label="The Pi's 40-pin header seen from above with the SD card end to the left. Button wires: GND on pin 9, OUT on pin 11, VCC on pin 17. Pins 2 and 4 are 5 volts and stay empty."></svg>
+            </div>
+            <ul class="pinkey">
+              <li><span class="sw b"></span>Button, 3 wires</li>
+              <li><span class="sw s"></span>Screen, 8 wires (previous step)</li>
+              <li><span class="sw v"></span>5 V, leave empty</li>
+            </ul>
+            <ol class="wirelist" id="list-b" aria-label="Button wires, one by one"></ol>
+            <p class="note"><b>Check</b>Eleven wires on the header. Pins 2 and 4, the first two on the edge row, are empty.</p>
+            <p class="note"><b>Test</b>If you have not yet, run <code>test_display.py</code> and <code>test_button.py</code> now, before closing the lid.</p>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="num">10</div>
+          <div class="body">
+            <h3>Close the lid</h3>
+            <p class="parts">Lid with the screen, shell with everything in it · fit tested by <code>coupon_snap_lid</code> with <code>coupon_snap_shell</code></p>
+            <figure class="shot" data-shot="closing" hidden>
+              <div class="pic"><canvas width="1440" height="900" role="img" aria-label="The lid held above the shell: vent holes over the SD end, screen over the USB end, and the tongues hanging from the lid's two end walls"></canvas></div>
+              <ol class="mklist">
+                <li><span class="n">1</span>Tongues, two at each end: they click into the end walls</li>
+                <li><span class="n">2</span>Coin slot, at the SD end</li>
+                <li><span class="n">3</span>Vent holes, over the Pi's processor</li>
+                <li><span class="n">4</span>Screen, over the USB end</li>
+              </ol>
+            </figure>
+            <ol class="sub">
+              <li>Fold the lid over the shell. The vent holes go over the Pi's processor at the SD end, the screen goes toward the USB end, and the coin slot ends up at the SD end.</li>
+              <li>As it comes down, guide the spare wire into the empty space past the Pi's USB ports. No wire may lie over the top edge of a wall, under a fin or on the button board.</li>
+              <li>Set the lid's lip inside the shell's walls all the way round.</li>
+              <li>Press down on both ends until the four tongues click, two at each end.</li>
+            </ol>
+            <p class="note"><b>Check</b>The seam is even all the way round. Turn the case over and shake it gently: nothing moves inside. The button still clicks.</p>
+            <p class="note"><b>If it will not close</b>Do not force it. Either a wire is trapped or the tongue fit needs changing; the tongues break between layers if bent too far.</p>
+            <p class="note"><b>To open</b>Put a coin in the slot at the SD end, twist, and lift that end.</p>
+            <p class="note"><b>Untested</b>Where the spare wire goes has not been tried in a printed case.</p>
+            <button class="pose" data-view="closing" data-lift="30" aria-pressed="false">Show this in the model</button>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="num">11</div>
+          <div class="body">
+            <h3>Plug in the power</h3>
+            <p class="parts">CanaKit USB-C power supply</p>
+            <figure class="shot" data-shot="power" hidden>
+              <div class="pic"><canvas width="1440" height="900" role="img" aria-label="The USB-C plug in line with the opening in the front wall, near the SD end"></canvas></div>
+              <ol class="mklist">
+                <li><span class="n">1</span>USB-C opening in the front wall, 18 mm from the SD end</li>
+                <li><span class="n">2</span>The plug's grip: about 4 mm of it goes into the wall</li>
+              </ol>
+            </figure>
+            <ol class="sub">
+              <li>Push the USB-C plug in through the opening in the front wall, 18 mm from the SD end, until it seats. The plug's grip goes about 4 mm into the wall.</li>
+              <li>There is no power switch. The Pi starts as soon as it has power, and the screen lights once lifegpt is running.</li>
+            </ol>
+            <p class="note"><b>Check</b>The plug goes fully home and its grip does not rub the opening. If it stops short, measure the grip's width and height: the opening assumes the largest grip the USB-C spec allows, 12.35 × 6.5 mm.</p>
+            <button class="pose" data-view="port" data-cord="1" aria-pressed="false">Show this in the model</button>
+          </div>
+        </li>
+
+        <li class="step">
+          <div class="num">12</div>
+          <div class="body">
+            <h3>Check that it stays cool</h3>
+            <p class="parts">The closed case, powered, and a shell on the Pi over SSH</p>
+            <ol class="sub">
+              <li>Ask ten questions back to back.</li>
+              <li>Run <code>vcgencmd measure_temp</code>. It should stay under 70 °C.</li>
+              <li>Run <code>vcgencmd get_throttled</code>. It should read <code>0x0</code>.</li>
+            </ol>
+            <pre class="term" aria-label="Example of a pass"><span class="c">$</span> vcgencmd measure_temp
+temp=61.0'C          <span class="c"># example: pass is anything under 70</span>
+<span class="c">$</span> vcgencmd get_throttled
+throttled=0x0        <span class="c"># pass is exactly 0x0</span></pre>
+            <p class="note"><b>Why</b>This case has no fan, and cooling without one is untested. If the Pi throttles, the fan holder goes back into the lid and the lid is reprinted.</p>
+          </div>
+        </li>
+      </ol>
+
+      <div class="card">
+        <h2>Taking it apart</h2>
+        <ul>
+          <li>Power: pull the USB-C plug first.</li>
+          <li>Lid: coin in the slot at the SD end, twist, lift that end.</li>
+          <li>Screen frame: squeeze the two nubs of one long side in through their windows and lift that side.</li>
+          <li>Standoff: push a pin through the small hole in the floor of its socket.</li>
+          <li>Button: pull the cap off from outside, then lift the board out of its cradle.</li>
+          <li>Pi: unplug the wires and the microphone, then lift it straight up off the pegs.</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="case-data.js"></script>
+<script>
+(function () {
+  var D = window.CASE, stage = document.getElementById('stage'), canvas = document.getElementById('gl');
+
+  // numbers
+  if (D) {
+    var rows = document.getElementById('factRows');
+    D.facts.forEach(function (group) {
+      var h = document.createElement('h3'); h.textContent = group[0]; rows.appendChild(h);
+      group[1].forEach(function (f) {
+        var el = document.createElement('div'); el.className = 'fact';
+        var top = document.createElement('div'); top.className = 'top';
+        var label = document.createElement('span'); label.className = 'label'; label.textContent = f[0];
+        var chip = document.createElement('span'); chip.className = 'chip ' + f[2]; chip.textContent = f[2];
+        var value = document.createElement('div'); value.className = 'value'; value.textContent = f[1];
+        top.appendChild(label); top.appendChild(chip); el.appendChild(top); el.appendChild(value); rows.appendChild(el);
+      });
+    });
+  }
+
+  function noGL() { stage.classList.add('nogl'); }
+  if (!D || !window.THREE || !THREE.OrbitControls) return noGL();
+  var renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true }); } catch (e) { return noGL(); }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(32, 1, 1, 2000);
+  scene.add(camera);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 0.72));
+  var sun = new THREE.DirectionalLight(0xffffff, 0.62);   // rides with the camera, so no face is ever unlit
+  sun.position.set(-0.5, 0.8, 1);
+  camera.add(sun);
+
+  // one material per colour token
+  var KEYS = ['lid', 'shell', 'retainer', 'cap', 'glass', 'board', 'switch', 'plug', 'pi', 'metal', 'cord', 'wires', 'wireb'];
+  var TOKEN = { wires: '--accent', wireb: '--c-cap' };          // wires take the colours the wiring diagrams use
+  var CASE_KEYS = ['lid', 'shell', 'retainer'];
+  var mats = {};
+  KEYS.forEach(function (k) {
+    mats[k] = new THREE.MeshStandardMaterial({ roughness: k === 'glass' ? 0.25 : 0.85, metalness: k === 'metal' ? 0.4 : 0, flatShading: true,
+                                               polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });   // faces sit just behind their outlines
+  });
+  var edgeMat = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.55 });
+  var dirty = true, reshoot = true;
+  function applyTheme() {
+    var cs = getComputedStyle(document.documentElement);
+    var tok = function (n) { return cs.getPropertyValue(n).trim(); };
+    KEYS.forEach(function (k) { mats[k].color.set(tok(TOKEN[k] || '--c-' + k)); });
+    edgeMat.color.set(tok('--c-edge'));
+    scene.background = new THREE.Color(tok('--c-canvas'));
+    dirty = true; reshoot = true;
+  }
+  applyTheme();
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) mq.addEventListener('change', applyTheme); else if (mq.addListener) mq.addListener(applyTheme);
+  }
+  new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
+
+  // geometry. CAD axes are used as they are: X along the case, Y toward the button wall, Z out of the lid face
+  function part(name, key) {
+    var bin = atob(D.parts[name]), u8 = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(u8.buffer), 3));
+    geo.computeVertexNormals();
+    var g = new THREE.Group(), mesh = new THREE.Mesh(geo, mats[key]);
+    mesh.renderOrder = 2;                                // after the parts inside, for the see-through mode
+    g.add(mesh);
+    g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 28), edgeMat));
+    return g;
+  }
+  function box(o) {
+    var b = o.b, m = new THREE.Mesh(new THREE.BoxGeometry(b[3] - b[0], b[4] - b[1], b[5] - b[2]), mats[o.color]);
+    m.position.set((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2);
+    return m;
+  }
+  function cyl(o) {
+    var a = new THREE.Vector3().fromArray(o.a), b = new THREE.Vector3().fromArray(o.b), dir = b.clone().sub(a);
+    var m = new THREE.Mesh(new THREE.CylinderGeometry(o.dia / 2, o.dia / 2, dir.length(), 48), mats[o.color]);
+    m.position.copy(a).add(b).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    return m;
+  }
+  // groups: the three printed parts and what rides with each, so a step's picture can lift or hide one thing
+  var rig = new THREE.Group(), model = new THREE.Group(), G = {};
+  ['shell', 'shellPart', 'pi', 'mic', 'button', 'cap', 'lid', 'lidPart', 'frame', 'framePart', 'screen', 'power', 'wires'].forEach(function (n) { G[n] = new THREE.Group(); });
+  var shellG = G.shell, lidG = G.lid, frameG = G.frame, powerG = G.power;   // the screen on its frame rides in the lid; the cord can be unplugged
+  scene.add(rig); rig.add(model); model.add(shellG, lidG, powerG, G.wires);
+  shellG.add(G.shellPart, G.pi, G.mic, G.button, G.cap); lidG.add(G.lidPart, frameG); frameG.add(G.framePart, G.screen);
+  model.position.set(-D.centre[0], -D.centre[1], -D.centre[2]);
+  G.shellPart.add(part('bottom_shell', 'shell'));
+  G.lidPart.add(part('lid', 'lid'));
+  G.framePart.add(part('screen_retainer', 'retainer'));
+  Object.keys(D.boxes).forEach(function (k) { (G[D.boxes[k]['with']] || shellG).add(box(D.boxes[k])); });
+  Object.keys(D.cyls).forEach(function (k) { (G[D.cyls[k]['with']] || shellG).add(cyl(D.cyls[k])); });
+
+  // wiring: the lid laid open behind the back wall, a plug on each pin that gets a wire, and the wires' run
+  var BOOK = D.book, booked = false;
+  var WIRE = { s: [1, 6, 12, 13, 19, 22, 23, 24], b: [9, 11, 17] };
+  var pz0 = D.pin_z[0] + 2.5, pz1 = pz0 + D.plug.len;
+  function tube(pts, key) {
+    var curve = new THREE.CatmullRomCurve3(pts.map(function (q) { return new THREE.Vector3(q[0], q[1], q[2]); }));
+    return new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.45, 6), mats[key]);
+  }
+  var sk = D.marks.screen_socket.p, s0 = [sk[0], 2 * BOOK.y - sk[1], 2 * BOOK.z - sk[2]];
+  var bp = D.boxes.plug.b, b0 = [Math.min(bp[0], bp[3]), (bp[1] + bp[4]) / 2, (bp[2] + bp[5]) / 2];
+  ['s', 'b'].forEach(function (dev) {
+    WIRE[dev].forEach(function (n, i) {
+      var q = D.pins[n], key = dev === 's' ? 'wires' : 'wireb', w = D.plug.w / 2, k = i - (WIRE[dev].length - 1) / 2;
+      G.wires.add(box({ b: [q[0] - w, q[1] - w, pz0, q[0] + w, q[1] + w, pz1], color: key }));
+      G.wires.add(tube(dev === 's'
+        ? [[s0[0] + k * 0.9, s0[1], s0[2]], [s0[0] + k * 0.9, s0[1] - 5, s0[2] + 11], [(s0[0] + q[0]) / 2 + k, BOOK.y, D.split + 14],
+           [q[0], q[1] + 2, pz1 + 8], [q[0], q[1], pz1]]
+        : [[b0[0], b0[1], b0[2] + k * 1.3], [b0[0] - 6, b0[1], b0[2] + k * 1.3 + 2], [(b0[0] + q[0]) / 2, b0[1] - 2, pz1 + 9],
+           [q[0], q[1], pz1 + 7], [q[0], q[1], pz1]], key));
+    });
+  });
+  G.wires.visible = false;
+  function setBook(on) {
+    booked = on;
+    lidG.rotation.x = on ? Math.PI : 0;                  // half a turn about a line along the back wall
+    lidG.position.y = on ? 2 * BOOK.y : 0;
+    lidG.position.z = on ? 2 * BOOK.z : +lift.value;
+    G.wires.visible = on && shellG.visible;
+    dirty = true;
+  }
+
+  var controls = new THREE.OrbitControls(camera, canvas);
+  controls.minDistance = 30; controls.maxDistance = 700;
+  controls.addEventListener('change', function () { dirty = true; });
+
+  // views: how the case is turned (about its lid-face axis), where the camera sits, what it looks at
+  var R = Math.hypot(D.size[0], D.size[1], D.size[2]) / 2;
+  var BTN = new THREE.Vector3().fromArray(D.button).sub(new THREE.Vector3().fromArray(D.centre));
+  var CEN = new THREE.Vector3().fromArray(D.centre);
+  var USBC = new THREE.Vector3().fromArray(D.usbc).sub(CEN), SCREEN = new THREE.Vector3().fromArray(D.screen).sub(CEN);
+  var Z = new THREE.Vector3(0, 0, 1);
+  var VIEWS = {
+    reading: { rot: 0, dir: [0.3, 0.5, 1], r: R * 0.9 },
+    upright: { rot: Math.PI / 2, dir: [-0.55, 0.25, 1], r: R * 0.92 },
+    side: { rot: 0, dir: [0.3, 1, 0.42], r: R * 0.9 },
+    close: { rot: 0, dir: [0.5, 1, 0.8], r: 19, at: BTN },
+    power: { rot: 0, dir: [0, -1, 0.75], r: R * 0.95 },          // square on from the front, so the picture is not rolled
+    port: { rot: 0, dir: [0, -1, 0.42], r: 20, at: USBC },
+    frame: { rot: 0, dir: [0.25, -0.7, -1], r: 46, at: SCREEN, lidOnly: true },    // the lid from below, shell hidden
+    inside: { rot: 0, dir: [0.1, -0.45, 1], r: R * 0.9, shellOnly: true },         // down into the shell, lid hidden
+    cradle: { rot: 0, dir: [0.35, -0.8, 0.9], r: 24, at: BTN, shellOnly: true },   // the button's cradle, from over the empty end
+    closing: { rot: 0, dir: [0.25, -1, 0.55], r: R * 1.1, at: new THREE.Vector3(0, 0, 12) },
+    wiring: { rot: 0, dir: [0, -0.4, 1], r: 92, at: new THREE.Vector3(0, D.book.y - D.centre[1], -2), book: true }   // lid laid open, wires on
+  };
+  function fit(r) {
+    var v = THREE.MathUtils.degToRad(camera.fov) / 2, h = Math.atan(Math.tan(v) * camera.aspect);
+    return r / Math.sin(Math.min(v, h));
+  }
+  var cord = document.getElementById('cord');
+  cord.addEventListener('change', function () { powerG.visible = cord.checked && shellG.visible; dirty = true; });
+  var anim = null, still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var buttons = Array.prototype.slice.call(document.querySelectorAll('button.preset'));
+  function press(name) { buttons.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.view === name ? 'true' : 'false'); }); }
+  function go(name, instant) {
+    var p = VIEWS[name], at = p.at ? p.at.clone().applyAxisAngle(Z, p.rot) : new THREE.Vector3();
+    var pos = new THREE.Vector3().fromArray(p.dir).normalize().multiplyScalar(fit(p.r)).add(at);
+    anim = { t0: performance.now(), dur: instant || still ? 0 : 520, p0: camera.position.clone(), p1: pos,
+             a0: controls.target.clone(), a1: at, r0: rig.rotation.z, r1: p.rot };
+    shellG.visible = !p.lidOnly;
+    lidG.visible = !p.shellOnly;
+    powerG.visible = !p.lidOnly && cord.checked;
+    setBook(!!p.book);
+    press(name);
+  }
+  buttons.forEach(function (b) { b.addEventListener('click', function () { go(b.dataset.view); }); });
+  controls.addEventListener('start', function () { anim = null; press(''); });
+
+  var lift = document.getElementById('lift'), liftOut = document.getElementById('liftOut');
+  lift.addEventListener('input', function () {
+    if (!booked) lidG.position.z = +lift.value; liftOut.textContent = lift.value + ' mm'; dirty = true;
+  });
+  var pull = document.getElementById('pull'), pullOut = document.getElementById('pullOut');
+  pull.addEventListener('input', function () {
+    frameG.position.z = -pull.value; pullOut.textContent = pull.value + ' mm'; dirty = true;
+  });
+  var ghost = document.getElementById('ghost');
+  function setGhost(on) {
+    CASE_KEYS.forEach(function (k) {
+      mats[k].transparent = on; mats[k].opacity = on ? 0.16 : 1; mats[k].depthWrite = !on; mats[k].needsUpdate = true;
+    });
+    edgeMat.opacity = on ? 0.4 : 0.55;
+    dirty = true;
+  }
+  ghost.addEventListener('change', function () { setGhost(ghost.checked); });
+
+  var started = false;
+  function resize() {
+    var w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+    if (!started) { started = true; go('reading', true); }
+    dirty = true;
+  }
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage); else window.addEventListener('resize', resize);
+  resize();
+
+  // pictures for the assembly steps: the same scene, posed, drawn into each figure's canvas with numbered markers.
+  // show = the groups in the picture, move = how far one is lifted, marks = [point, number, nudge x %, nudge y %]
+  var CX = D.centre, LEAVES = ['shellPart', 'pi', 'mic', 'button', 'cap', 'lidPart', 'framePart', 'screen', 'power', 'wires'];
+  var IN = ['shellPart', 'pi', 'mic', 'button', 'cap'], LID = ['lidPart', 'framePart', 'screen'];
+  var SHOTS = {
+    sd: { show: ['pi'], dir: [-0.5, -0.6, -1], r: 58, at: 'pi_centre', marks: [['sd_card', 1, -5, 0], ['jacks_under', 2, 5, 0]] },
+    pi: { show: ['shellPart', 'pi'], move: { pi: [0, 0, 24] }, dir: [0.12, -0.6, 1], r: R, at: [CX[0], CX[1], 14],
+          marks: [['peg0', 1], ['peg1', 1], ['usbc', 2, 0, 6], ['usbc_socket', 3, -5, -3], ['sd_card', 4, -5, 0], ['jacks', 5], ['header', 6]] },
+    standoffs: { show: ['framePart', 'screen'], move: { screen: [0, 0, 20] }, dir: [-0.55, -1, 0.5], r: 40, at: [75.65, 28.3, 34],
+                 marks: [['standoff0', 1, -5, 3], ['standoff1', 1, 5, 3], ['socket0', 2, -6, 3], ['socket1', 2, 5, 4], ['screen_socket', 3, -9, -2], ['frame_cut_top', 4, -9, 4]] },
+    frame: { show: LID, move: { frame: [0, 0, -20] }, dir: [0.3, -0.75, -1], r: 48, at: [75.65, 28.3, 14],
+             marks: [['nub0', 1, -7, -5], ['nub1', 1, 7, -5], ['window0', 2, -7, 6], ['window1', 2, 7, 6], ['frame_cut', 3, -8, 0]] },
+    button_in: { show: ['shellPart', 'pi', 'button'], move: { button: [0, 0, 18] }, dir: [0.8, -0.5, 0.9], r: 34, at: [98, 55, 14],
+                 marks: [['btn_slot', 1, 8, 2], ['btn_seat', 2, -8, 6], ['btn_switch', 3, 7, -6], ['btn_header', 4, -7, -6]] },
+    button_cap: { show: ['shellPart', 'pi', 'button', 'cap'], move: { cap: [0, 12, 0] }, dir: [-0.45, 1, 0.5], r: 32, at: [103, 64, 8],
+                  marks: [['btn_recess', 1, -9, -8], ['cap', 2, 8, 8]] },
+    mic: { show: IN, dir: [0.55, -0.8, 0.9], r: 44, at: 'mic', marks: [['mic', 1, 0, -7], ['grille', 2, 0, 7]] },
+    book: { show: IN.concat(LID, ['wires']), book: true, dir: [0, -0.4, 1], r: 80, at: [CX[0], D.book.y, 10],
+            marks: [['screen_socket', 1, 6, -4], ['pin1', 2, -6, 4], ['btn_header', 3, 7, 5]] },
+    header: { show: IN.concat(LID, ['wires']), book: true, dir: [0, -0.3, 1], r: 38, at: 'header',
+              marks: [['pin1', 1, -7, 9], ['pin2', 2, -8, -7], ['pin4', 2, -3, -12]] },
+    closing: { show: IN.concat(LID), move: { lid: [0, 0, 30] }, dir: [0.3, -1, 0.5], r: R * 0.95, at: [CX[0], CX[1], 28],
+               marks: [['tongue0', 1, -4, 5], ['tongue1', 1, -5, 2], ['tongue2', 1, 5, 4], ['tongue3', 1, 5, 1], ['coin', 2, -6, -3], ['vent', 3], ['glass', 4]] },
+    power: { show: IN.concat(LID, ['power']), move: { power: [0, -16, 0] }, dir: [0.4, -1, 0.45], r: 32, at: [11.2, -12, 4],
+             marks: [['usbc', 1, -9, -7], ['grip', 2, 9, -8]] }
+  };
+  var SW = 1440, SH = 900, NS = 'http://www.w3.org/2000/svg';
+  function world(name) {
+    var m = D.marks[name];
+    return (G[m['in']] || model).localToWorld(new THREE.Vector3().fromArray(m.p));
+  }
+  function shootAll() {
+    var figs = Array.prototype.slice.call(document.querySelectorAll('figure.shot'));
+    if (!figs.length) return;
+    var names = Object.keys(G);
+    var keep = names.map(function (k) { return { v: G[k].visible, p: G[k].position.clone(), r: G[k].rotation.clone() }; });
+    var cam = { p: camera.position.clone(), q: camera.quaternion.clone() }, rz = rig.rotation.z, wasGhost = ghost.checked;
+    setGhost(false); rig.rotation.z = 0;
+    renderer.setPixelRatio(1); renderer.setSize(SW, SH, false);
+    camera.aspect = SW / SH; camera.updateProjectionMatrix();
+    figs.forEach(function (fig) {
+      var s = SHOTS[fig.dataset.shot], pic = fig.querySelector('.pic'), cv = fig.querySelector('canvas');
+      if (!s) return;
+      names.forEach(function (k) {
+        G[k].position.set(0, 0, 0); G[k].rotation.set(0, 0, 0);
+        G[k].visible = LEAVES.indexOf(k) < 0 || s.show.indexOf(k) >= 0;
+      });
+      if (s.book) { lidG.rotation.x = Math.PI; lidG.position.set(0, 2 * BOOK.y, 2 * BOOK.z); }
+      Object.keys(s.move || {}).forEach(function (k) { G[k].position.fromArray(s.move[k]); });
+      scene.updateMatrixWorld(true);
+      var at = typeof s.at === 'string' ? world(s.at) : model.localToWorld(new THREE.Vector3().fromArray(s.at));
+      camera.up.set(0, 0, s.dir[2] < 0 ? -1 : 1);            // seen from below, the part reads as lying face down on the table
+      camera.position.fromArray(s.dir).normalize().multiplyScalar(fit(s.r)).add(at);
+      camera.lookAt(at);
+      renderer.render(scene, camera);
+      cv.getContext('2d').drawImage(renderer.domElement, 0, 0, SW, SH);
+      Array.prototype.slice.call(pic.querySelectorAll('.mk, svg')).forEach(function (e) { pic.removeChild(e); });
+      var lines = document.createElementNS(NS, 'svg');
+      lines.setAttribute('viewBox', '0 0 100 100'); lines.setAttribute('preserveAspectRatio', 'none'); lines.setAttribute('aria-hidden', 'true');
+      pic.appendChild(lines);
+      s.marks.forEach(function (m) {
+        var v = world(m[0]).project(camera), x = (v.x + 1) * 50, y = (1 - v.y) * 50;
+        var mx = Math.min(96, Math.max(4, x + (m[2] || 0))), my = Math.min(94, Math.max(6, y + (m[3] || 0)));
+        if (m[2] || m[3]) {
+          var ln = document.createElementNS(NS, 'line');
+          ln.setAttribute('x1', x); ln.setAttribute('y1', y); ln.setAttribute('x2', mx); ln.setAttribute('y2', my);
+          lines.appendChild(ln);
+        }
+        var el = document.createElement('span');
+        el.className = 'mk'; el.textContent = m[1]; el.style.left = mx + '%'; el.style.top = my + '%';
+        pic.appendChild(el);
+      });
+      fig.hidden = false;
+    });
+    names.forEach(function (k, i) { G[k].visible = keep[i].v; G[k].position.copy(keep[i].p); G[k].rotation.copy(keep[i].r); });
+    camera.up.set(0, 1, 0); camera.position.copy(cam.p); camera.quaternion.copy(cam.q);
+    rig.rotation.z = rz; setGhost(wasGhost);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    resize();
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (anim) {
+      var k = anim.dur ? Math.min(1, (now - anim.t0) / anim.dur) : 1, e = k * k * (3 - 2 * k);
+      camera.position.lerpVectors(anim.p0, anim.p1, e);
+      controls.target.lerpVectors(anim.a0, anim.a1, e);
+      rig.rotation.z = anim.r0 + (anim.r1 - anim.r0) * e;
+      if (k >= 1) anim = null;
+      dirty = true;
+    }
+    controls.update();
+    if (reshoot && started) { reshoot = false; shootAll(); }
+    if (dirty) { dirty = false; renderer.render(scene, camera); }
+  }
+  requestAnimationFrame(frame);
+  function slide(el, v) { el.value = v; el.dispatchEvent(new Event('input')); }
+  function tick(el, on) { if (el.checked !== on) { el.checked = on; el.dispatchEvent(new Event('change')); } }
+  window.__viewer = { go: go, lift: function (v) { slide(lift, v); }, pull: function (v) { slide(pull, v); },
+                      // one assembly step: sliders and switches first, then the camera
+                      pose: function (p) { slide(lift, p.lift || 0); slide(pull, p.pull || 0); tick(ghost, !!p.ghost); tick(cord, !!p.cord); go(p.view); } };
+})();
+</script>
+<script>
+(function () {
+  // wiring: [part, name printed on the board, Pi pin, what the pin is]
+  var NS = 'http://www.w3.org/2000/svg';
+  var WIRES = [
+    ['s', 'VCC', 1, '3.3 V'], ['s', 'GND', 6, 'ground'], ['s', 'DIN', 19, 'GPIO10, SPI data'], ['s', 'CLK', 23, 'GPIO11, SPI clock'],
+    ['s', 'CS', 24, 'GPIO8, chip select'], ['s', 'DC', 22, 'GPIO25'], ['s', 'RST', 13, 'GPIO27'], ['s', 'BL', 12, 'GPIO18, backlight'],
+    ['b', 'VCC', 17, '3.3 V'], ['b', 'OUT', 11, 'GPIO17'], ['b', 'GND', 9, 'ground']
+  ];
+  function el(name, attrs, text) {
+    var e = document.createElementNS(NS, name);
+    Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function ord(n) { return n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'); }
+  // the header from above: even pins along the board's edge (top), odd pins on the inner row, pin 1 at the SD end.
+  // Each wire's name hangs off its pin; the other part's wires are dimmed
+  function pinmap(svg, focus) {
+    if (!svg) return;
+    var X0 = 22, P = 26, W = 20, use = {};
+    WIRES.forEach(function (w) { use[w[2]] = w; });
+    function caption(x, y, text, anchor, cls) { var t = el('text', { x: x, y: y, 'class': cls || 'cap' }, text); t.style.textAnchor = anchor; svg.appendChild(t); }
+    svg.appendChild(el('rect', { x: X0 - 6, y: 90, width: 20 * P + 6, height: 60, rx: 6, 'class': 'hdr' }));
+    for (var i = 0; i < 20; i++) {
+      [2 * i + 2, 2 * i + 1].forEach(function (pin, row) {
+        var w = use[pin], x = X0 + i * P, y = 96 + row * 28, cx = x + W / 2;
+        var g = el('g', { 'class': 'pin ' + (w ? w[0] : pin === 2 || pin === 4 ? 'v' : '') + (w && w[0] !== focus ? ' dim' : '') });
+        if (w) {
+          var ly = row ? (w[0] === 'b' ? 200 : 172) : 44;
+          g.appendChild(el('line', { x1: cx, y1: row ? y + W : y, x2: cx, y2: row ? ly : ly + 20 }));
+          g.appendChild(el('rect', { x: cx - 12.5, y: ly, width: 25, height: 20, rx: 4 }));
+          g.appendChild(el('text', { x: cx, y: ly + 14 }, w[1]));
+        }
+        g.appendChild(el('rect', { x: x, y: y, width: W, height: W, rx: 3 }));
+        g.appendChild(el('text', { x: cx, y: y + 14 }, pin));
+        svg.appendChild(g);
+      });
+    }
+    caption(X0 + P - 3, 84, '5 V', 'middle', 'cap five');
+    caption(X0 - 6, 14, '← SD card end', 'start');
+    caption(X0 + 20 * P, 14, 'USB ports end →', 'end');
+    caption(X0 - 6, 31, 'edge row: even pins, along the case’s back wall', 'start');
+    caption(X0 - 6, 244, 'inner row: odd pins, toward the middle of the board', 'start');
+  }
+  // one row per wire: name, pin, the header with that one pin lit, and how to count to it
+  function wirelist(ol, dev) {
+    if (!ol) return;
+    WIRES.forEach(function (w) {
+      if (w[0] !== dev) return;
+      var li = document.createElement('li'), tag = document.createElement('span'), no = document.createElement('span');
+      var where = document.createElement('span'), what = document.createElement('small');
+      var mini = el('svg', { viewBox: '0 0 166 22', 'class': 'mini', 'aria-hidden': 'true' });
+      tag.className = 'tag ' + dev; tag.textContent = w[1];
+      no.className = 'pinno'; no.textContent = '→ pin ' + w[2];
+      for (var i = 0; i < 20; i++) {
+        [2 * i + 2, 2 * i + 1].forEach(function (pin, row) {
+          var on = pin === w[2], x = 3 + i * 8, y = 3 + row * 10;
+          mini.appendChild(on ? el('rect', { x: x - 1.5, y: y - 1.5, width: 9, height: 9, rx: 1.5, 'class': dev })
+                              : el('rect', { x: x, y: y, width: 6, height: 6, rx: 1 }));
+        });
+      }
+      where.className = 'where';
+      where.textContent = (w[2] % 2 ? 'Inner row, ' : 'Edge row, ') + ord(Math.ceil(w[2] / 2)) + ' pin from the SD end';
+      what.textContent = w[3];
+      where.appendChild(what);
+      li.appendChild(tag); li.appendChild(no); li.appendChild(mini); li.appendChild(where);
+      ol.appendChild(li);
+    });
+  }
+  pinmap(document.getElementById('map-s'), 's'); wirelist(document.getElementById('list-s'), 's');
+  pinmap(document.getElementById('map-b'), 'b'); wirelist(document.getElementById('list-b'), 'b');
+
+  // tabs: #model and #assembly
+  var grid = document.getElementById('grid'), tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
+  var panels = { model: document.getElementById('numbers'), assembly: document.getElementById('panel-assembly') };
+  function show(name) {
+    if (!panels[name]) name = 'model';
+    tabs.forEach(function (t) { t.setAttribute('aria-selected', t.dataset.tab === name ? 'true' : 'false'); });
+    Object.keys(panels).forEach(function (k) { panels[k].hidden = k !== name; });
+    grid.classList.toggle('asm', name === 'assembly');
+  }
+  function open(name) { show(name); try { location.hash = name; } catch (e) {} }
+  tabs.forEach(function (t) { t.addEventListener('click', function () { open(t.dataset.tab); }); });
+  document.getElementById('toAssembly').addEventListener('click', function (e) { e.preventDefault(); open('assembly'); window.scrollTo(0, 0); });
+  function fromHash() { show((location.hash || '').replace('#', '')); }
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
+
+  // "Show this in the model" on a step
+  var poses = Array.prototype.slice.call(document.querySelectorAll('button.pose'));
+  var viewer = window.__viewer;
+  poses.forEach(function (b) {
+    if (!viewer || !viewer.pose) { b.hidden = true; return; }
+    b.addEventListener('click', function () {
+      viewer.pose({ view: b.dataset.view, lift: +(b.dataset.lift || 0), pull: +(b.dataset.pull || 0), cord: b.dataset.cord === '1' });
+      poses.forEach(function (o) {
+        o.setAttribute('aria-pressed', o === b ? 'true' : 'false');
+        o.closest('.step').classList.toggle('on', o === b);
+      });
+    });
+  });
+})();
+</script>
