@@ -6,7 +6,8 @@
 
 Uses VTK, which `pip install cadquery` already brings in. `assembled` is the closed case with stand-ins
 for the screen glass and the button cap, placed from dimensions.yaml. `upright` is the same, held like a
-walkie-talkie.
+walkie-talkie. `power_side` is the long edge with the USB-C opening, with a stand-in for the power plug,
+and `power_port` is that opening close up, empty.
 """
 import math
 import os
@@ -18,6 +19,7 @@ import case
 
 OUT = case.OUT
 PLASTIC, SHELL, GLASS, CAP = (0.80, 0.80, 0.76), (0.70, 0.70, 0.66), (0.04, 0.04, 0.05), (0.78, 0.10, 0.10)
+CORD, METAL, BOARD = (0.12, 0.12, 0.13), (0.62, 0.64, 0.68), (0.05, 0.36, 0.20)
 
 
 def orbit(elev, azim):
@@ -25,18 +27,22 @@ def orbit(elev, azim):
     return (math.cos(e) * math.cos(z), math.cos(e) * math.sin(z), math.sin(e))
 
 
-# name: (parts, direction the camera sits in, which way is up in the picture, zoom).
+# name: (parts, direction the camera sits in, which way is up in the picture, zoom[, point to look at]).
 # Lid and shell share one coordinate system, so they stack
 Z_UP = (0, 0, 1)
+CLOSED = ("bottom_shell", "lid", "glass", "cap")
 VIEWS = {
-    "assembled": (("bottom_shell", "lid", "glass", "cap"), (0.3, 0.6, 0.75), (0, 1, 0), 1.25),   # reading way up, top edge toward you
-    "upright": (("bottom_shell", "lid", "glass", "cap"), (-0.25, 0.6, 0.75), (1, 0, 0), 0.85),   # like a walkie-talkie, USB end up
+    "assembled": (CLOSED, (0.3, 0.6, 0.75), (0, 1, 0), 1.25),                 # reading way up, top edge toward you
+    "upright": (CLOSED, (-0.25, 0.6, 0.75), (1, 0, 0), 0.85),                 # like a walkie-talkie, USB end up
+    "power_side": (CLOSED + ("power_plug", "power_cord"), (-0.45, -0.8, 0.4), Z_UP, 1.15),
+    "power_port": (CLOSED + ("pi", "usbc_socket"), (-0.06, -1.0, 0.08), Z_UP, 4.2, (case.UC_X + 8, case.outer_xy()[1], 5.0)),      # nearly square on
     "lid_top": (("lid",), orbit(50, -118), Z_UP, 1.25),
     "lid_underside": (("lid",), orbit(-50, -118), Z_UP, 1.25),
     "bottom_shell": (("bottom_shell",), orbit(50, -118), Z_UP, 1.25),
     "screen_retainer": (("screen_retainer",), orbit(55, -118), Z_UP, 1.25),
 }
-OVERVIEW = ("assembled", "upright", "bottom_shell", "lid_underside")
+OVERVIEW = ("assembled", "upright", "power_side", "bottom_shell", "lid_underside", "screen_retainer")
+COLS = 3
 
 
 def box(x0, y0, z0, x1, y1, z1):
@@ -66,13 +72,28 @@ def source(part):
         f.SetTransform(t)
         f.SetInputConnection(c.GetOutputPort())
         return f, CAP
+    if part == "power_plug":                          # the plug's grip, pushed home in the socket
+        return box(*case.usbc_plug_box()), CORD
+    if part == "power_cord":
+        x0, y0, z0, x1, y1, z1 = case.usbc_plug_box()
+        c = vtk.vtkCylinderSource()                   # its axis is Y already
+        c.SetRadius(1.9)
+        c.SetHeight(30.0)
+        c.SetResolution(24)
+        c.SetCenter((x0 + x1) / 2, y0 - 15.0, (z0 + z1) / 2)
+        return c, CORD
+    if part == "pi":
+        return box(0, 0, 0, case.PI_L, case.PI_W, case.PI_T), BOARD
+    if part == "usbc_socket":
+        w, h = case.v(case.UC["receptacle"])
+        return box(case.UC_X - w / 2, -case.UC_OVERHANG, case.PI_T, case.UC_X + w / 2, 6.0, case.PI_T + h), METAL
     r = vtk.vtkSTLReader()
     r.SetFileName(os.path.join(OUT, part + ".stl"))
     return r, SHELL if part == "bottom_shell" else PLASTIC
 
 
 def scene(name):
-    parts, where, up, zoom = VIEWS[name]
+    parts, where, up, zoom = VIEWS[name][:4]
     ren = vtk.vtkRenderer()
     ren.SetBackground(0.94, 0.94, 0.89)
     for part in parts:
@@ -88,6 +109,10 @@ def scene(name):
     cam.SetPosition(*where)
     cam.SetViewUp(*up)
     ren.ResetCamera()
+    if len(VIEWS[name]) > 4:                              # look at one spot instead of the middle of the case
+        shift = [a - b for a, b in zip(VIEWS[name][4], cam.GetFocalPoint())]
+        cam.SetFocalPoint(*VIEWS[name][4])
+        cam.SetPosition(*[a + b for a, b in zip(cam.GetPosition(), shift)])
     cam.Zoom(zoom)
     return ren
 
@@ -118,9 +143,10 @@ if __name__ == "__main__":
         shoot([scene(name)], (1200, 800), os.path.join(prev, name + ".png"))
     if len(sys.argv) == 1:
         grid = []
-        for i, name in enumerate(OVERVIEW):               # 2 x 2, first view top-left
+        rows = -(-len(OVERVIEW) // COLS)
+        for i, name in enumerate(OVERVIEW):               # first view top-left
             ren = scene(name)
-            x, y = (i % 2) / 2, 0.5 - (i // 2) / 2
-            ren.SetViewport(x, y, x + 0.5, y + 0.5)
+            x, y = (i % COLS) / COLS, 1 - (i // COLS + 1) / rows
+            ren.SetViewport(x, y, x + 1 / COLS, y + 1 / rows)
             grid.append(ren)
-        shoot(grid, (1800, 1200), os.path.join(prev, "overview.png"))
+        shoot(grid, (600 * COLS, 400 * rows), os.path.join(prev, "overview.png"))

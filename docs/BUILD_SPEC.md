@@ -170,7 +170,7 @@ btn.when_released = released
 1. **Only the glass is flush.** The 44.0 mm glass sits flush with the case face, which is the print-bed side when the lid is printed face-down. The PCB, the circuit strip and the corner screw heads all sit in a deeper stepped pocket behind it, so nothing but glass shows at the surface.
 2. **Pocket depth stack (front to back):** glass face at 0 → board front at 2.9, with the screw heads 1.4 above it (1.5 below the face) → PCB 1.4 mm → standoffs, parts and PH2.0 socket on the back, to 9.6. Add ~0.2–0.3 mm on every depth for print tolerance.
 3. **Window opening:** 44.0 mm wide, aligned 4.8 mm in from the board's right edge, not centred on the board. The board pocket gets ~0.3 mm clearance per side.
-4. **Hex captures for mounting:** four hexagonal pockets, one under each corner hole, that hold the 2.8 mm hex standoffs/nuts so they can't spin. The screen then screws straight down into them. Print size: **~3.0 mm across flats** (2.8 + 0.2 FDM clearance), pocket depth = the hex's length + 0.2 mm, with a through-hole for the screw shank. Flat sides of the hexes all line up with the board edges.
+4. **Hex captures for mounting:** four hexagonal pockets, one under each corner hole, that hold the 2.8 mm hex standoffs/nuts so they can't spin. The screen then screws straight down into them. Print size: **~3.0 mm across flats** (2.8 + 0.2 FDM clearance). Built (2026-12-04): blind sockets 3.0 deep in the corners of a separate screen frame, which clicks into the lid with four printed nubs. No other screws. Flat sides of the hexes all line up with the board edges.
 5. Print the lid face-down so the glass-flush surface comes off the bed perfectly flat.
 
 **Still needed for the screen pocket:** glass height and its top/bottom offsets, mounting-hole centre spacing (both directions), screw-head height below the glass, screw thread/length, and the height of the PH2.0 socket.
@@ -203,7 +203,7 @@ btn.when_released = released
 | Board | Standard Raspberry Pi 4 Model B: 85 × 56 mm, 3.0 mm corner radius | Official mechanical drawing (Raspberry Pi PIP, CC BY-SA 4.0) |
 | Mounting holes | 4 × Ø2.7 mm (M2.5), **58 × 49 mm** pattern, centres 3.5 mm in from the edges | Hole centres from the board's lower-left corner (GPIO along the top): (3.5, 3.5), (61.5, 3.5), (3.5, 52.5), (61.5, 52.5) |
 | Base / tray footprint | **93.7 × 62.7 mm** | Joseph's number. The case bottom gets a pocket this size, with the Pi on standoffs inside it. |
-| Port cutouts | From the official drawing / STEP | USB-C power and 2× micro-HDMI on one long edge; 2× USB 2, 2× USB 3 and Ethernet on the short edge; audio jack. Only open the ones we use (USB-C power, USB for SSD/mic, optionally one micro-HDMI for setup). |
+| Port cutouts | From the official drawing / STEP | USB-C power and 2× micro-HDMI on one long edge; 2× USB 2, 2× USB 3 and Ethernet on the short edge; audio jack. Only open the ones we use (USB-C power, USB for SSD/mic, optionally one micro-HDMI for setup). The USB-C opening must pass the plug's grip, not only its tip: 13.95 × 8.1 (spec-max grip 12.35 × 6.5 + 0.8 per side). |
 | CanaKit fan | **29.8 × 29.8 mm** (sold as 30 × 30 mm, snap-in, screwless) | Wires go to GPIO pin 4 (5 V, red) and pin 6 (GND, black). Pin 1 (3.3 V) runs it quieter, but pin 1 already powers the screen, so keep it on 5 V. |
 
 **Fan holder design (copying the CanaKit lid's snap-in mount)**
@@ -224,7 +224,7 @@ CanaKit doesn't publish CAD for its case, so the clip geometry above is built fr
 - **Raspberry Pi 4 case, including STEP file** (Printables 153592), a full Pi 4 case with port cutouts in STEP, handy as the base reference
 - Official **Raspberry Pi 4 mechanical drawing** (PDF) for every hole and port position
 
-**Approach:** one integrated bottom shell instead of a separate base plate. It has a 93.7 × 62.7 mm tray pocket, four M2.5 standoffs (heat-set inserts) on the 58 × 49 pattern, port cutouts from the official drawing, and the fan holder in the lid directly over the SoC. That's one fewer part to print and line up. Easy to split out into a base plate later if you'd rather reuse the CanaKit base.
+**Approach:** one integrated bottom shell instead of a separate base plate. It has a 93.7 × 62.7 mm tray pocket, four standoffs on the 58 × 49 pattern, each with a printed peg through the board's hole (no inserts or screws: Joseph has none), port cutouts from the official drawing, and the fan holder in the lid directly over the SoC. That's one fewer part to print and line up. Easy to split out into a base plate later if you'd rather reuse the CanaKit base.
 
 **Still needed for the Pi:** Pi height with heatsink and fan fitted (PCB bottom to the top of the fan), the fan's thickness, and how far the fan wires need to reach. A photo of the Pi in the CanaKit holder would also help (it didn't come through yet).
 
@@ -242,7 +242,7 @@ Use calipers if you can, in millimetres to 0.1 mm. Measure the real parts, not t
 | Glass/panel outline (the glass, not the PCB) | Window recess | — | 44.0 wide, right-aligned 4.8 from right edge (height TBD) |
 | Visible active area (lit pixels only) | Window opening | 40.8 × 30.6 | |
 | Active area offset from the PCB edges (left, right, top, bottom) | Centring the window. The screen isn't centred on the PCB, because the pin-label strip sits on one side | — | |
-| Mounting hole spacing (centre to centre, both directions) and hole diameter | Standoffs / heat-set inserts | — | |
+| Mounting hole spacing (centre to centre, both directions) and hole diameter | Hex socket positions in the screen frame | — | |
 | Standoff height (if fitted) | Stack height | — | 5.3 (9.6 − 4.3) |
 | PH2.0 socket position and which edge the cable exits | Cable routing | — | |
 
@@ -287,7 +287,7 @@ Prices are rough USD ranges, not quotes.
 | Storage | 256 GB USB 3 SSD, boot from it | Faster model loads than microSD, survives power loss better, room for Kiwix libraries. Use the kit's SD card for bench testing. | $30–50 | buy |
 | Power | Geekworm X728 UPS HAT (or Waveshare UPS HAT) | Runs from 18650 cells, charges while plugged in, safe shutdown on low battery, battery level over I2C, and a real-time clock. | $35–55 | buy |
 | Cells | 2× branded 18650 (Samsung 25R, LG HG2, Panasonic NCR18650B) | Matched, known-good cells. No-name cells are the one real fire risk in this build. | $12–20 | buy |
-| Case | PETG or ASA filament, M2.5 heat-set inserts, TPU bumpers | PLA softens around 55–60 °C (hot car, warm Pi). PETG and ASA hold up. | $15–25 | buy |
+| Case | PETG or ASA filament, TPU bumpers. No inserts or screws: case v1 clicks together | PLA softens around 55–60 °C (hot car, warm Pi). PETG and ASA hold up. | $15–25 | buy |
 | GPS | USB GPS dongle (u-blox based, works with `gpsd`) | Optional. Lets the device answer "nearest hospital" from the built-in places table. | $10–20 | optional |
 | Voice out | MAX98357A I2S amp + 28–40 mm speaker | Optional, for spoken answers. | $8–12 | optional |
 | Charging | USB-C PD charger + foldable USB solar panel | Optional. Check the HAT's input spec first. | $0–60 | optional |
@@ -454,7 +454,7 @@ Landscape "field brick", roughly **150 × 90 × 50 mm**. The Pi and battery HAT 
 
 **Print and fit**
 - PETG or ASA body, TPU corner bumpers
-- M2.5 heat-set inserts on the Pi's **58 × 49 mm** hole pattern
+- Printed pegs on the Pi's **58 × 49 mm** hole pattern, snap-fit lid and screen frame (no inserts, no screws)
 - Fan intake low and exhaust high, both away from the mic. Foam behind the mic grille.
 - The included 20 cm screen cable is fine. Coil the slack instead of stretching it, and if the display ever glitches, lower the SPI clock or shorten the leads.
 - Want splash protection? Use a hinged lid over the screen instead of sealing the case, since it needs airflow

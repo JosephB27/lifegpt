@@ -2,17 +2,22 @@
 """
 lifegpt case v1, parametric CadQuery model.
 
-Reads every dimension from ../dimensions.yaml and writes STL + STEP files to ./out/:
-  bottom_shell      Pi tray, standoffs, port openings, mic grille, vents, lid-screw bosses,
+Reads every dimension from ../dimensions.yaml and writes STL + STEP files to ./out/.
+No screws and no inserts anywhere: the only fasteners are the screen's own four screws.
+  bottom_shell      Pi tray, standoffs with locating pegs, USB-C power opening sized for the plug's grip,
+                    micro-HDMI opening, mic grille, vents, catch pockets for the lid's tongues,
                     side button: lower half of the cap's recess, U-slot for the plunger, cradle for its PCB
-  lid               top face: screen window (glass flush), vent over the SoC, upper half of the button's recess
-                    and a hold-down rib for its PCB
+  lid               top face: screen window (glass flush), latch walls the screen frame clicks into, vent over
+                    the SoC, four tongues that click into the shell, four fins that hold the Pi down on its pegs,
+                    upper half of the button's recess and a hold-down rib for its PCB
                     (+ the snap-in fan holder when canakit_fan.fitted is true)
-  screen_retainer   clamp plate with hex sockets for the screen's standoffs
+  screen_retainer   the screen's frame: hex sockets the standoffs push into, four spring arms that click into the lid
   coupon_button     test strip: plunger slots 8.0 / 8.4 / 8.8
   coupon_button_mount  the piece of the shell that holds the button (PCB drop-in, cap in its recess)
   coupon_hex        test plate: hex sockets 2.9 / 3.0 / 3.1 across flats
-  coupon_screen     test cut of the lid skin around the screen (window, rim, screw-head relief)
+  coupon_screen     the lid's skin around the screen with the latch walls: glass fit, and the frame's click
+  coupon_usbc       the shell's corner with the USB-C opening and one peg: try the real plug in the real Pi
+  coupon_snap_lid, coupon_snap_shell   one corner of each with one tongue and its pocket: try the lid's click
 
 Usage:
   pip install cadquery pyyaml
@@ -57,7 +62,11 @@ PI = D["raspberry_pi_4"]
 PI_L, PI_W, PI_T = v(PI["pcb_length"]), v(PI["pcb_width"]), v(PI["pcb_thickness"])
 PI_HOLES = v(PI["mount_holes_xy"])
 STANDOFF_H, STANDOFF_OD = v(PI["standoff_height"]), v(PI["standoff_od"])
-INSERT_HOLE_D, INSERT_DEPTH = 3.8, 4.5          # M2.5 heat-set insert pocket
+PEG_D, PEG_H = v(PI["locating_peg"]["diameter"]), v(PI["locating_peg"]["height"])
+UC = PI["ports"]["usb_c_power"]
+UC_X, UC_Z, UC_OVERHANG = v(UC["center_x"]), v(UC["center_z"]), v(UC["overhang"])
+UC_GRIP, UC_TIP, UC_GAP = v(UC["plug_overmold"]), v(UC["plug_tip_length"]), v(UC["mated_gap"])
+UC_OPEN, UC_R, UC_CH = v(UC["opening"]), v(UC["opening_radius"]), v(UC["opening_chamfer"])
 USB_TOP = v(PI["usb_stack_top_z"])
 GPIO_TOP, GPIO_HDR, JACK_OVERHANG = v(PI["gpio_header_top_z"]), PI["gpio_header"], v(PI["connector_overhang"])
 JACKS_X0, JACKS_Y1 = v(PI["jack_block"])
@@ -84,7 +93,6 @@ G_T = v(S["glass_thickness"])
 PANEL_L, LEDGE = v(S["panel_length"]), v(S["ledge_step"])
 HEAD_H, HEAD_D = v(S["screw_head_height"]), v(S["screw_head_diameter"])
 S_HOLES = v(S["mount_holes_xy"])
-THREAD_D = v(S["screw_thread_d"])
 HEX_AF = v(S["hex_standoff"]["across_flats"])
 HEX_L = v(S["hex_standoff"]["length"])
 SOCK_AF = v(S["hex_socket"]["across_flats"])
@@ -121,6 +129,23 @@ POST_W, BUTTRESS = v(BM["back_post"])
 RIB_W, RIB_GAP = v(BM["hold_down"])
 GRILLE = C["mic_grille"]
 SSD = C["ssd_cable_slot"]
+SNAP = C["lid_snap"]
+SNAP_AT = v(SNAP["positions"])
+SNAP_W, SNAP_T, SNAP_GAP = v(SNAP["tongue_width"]), v(SNAP["tongue_thickness"]), v(SNAP["tongue_gap"])
+SNAP_ENG, SNAP_LIP, SNAP_FLAT = v(SNAP["engagement"]), v(SNAP["catch_lip"]), v(SNAP["bump_flat"])
+SNAP_CATCH = math.tan(math.radians(v(SNAP["catch_angle"])))      # run / rise of the catch face
+SNAP_LEAD = math.tan(math.radians(v(SNAP["lead_in_angle"])))
+PRY = C["pry_notch"]
+HOLD = C["pi_hold_down"]
+HOLD_AT, HOLD_T, HOLD_REACH, HOLD_GAP = v(HOLD["positions"]), v(HOLD["thickness"]), v(HOLD["reach"]), v(HOLD["gap"])
+RIM_W = v(C["screen_rim"])
+LATCH = C["screen_latch"]
+L_OFF, L_ROOT, L_ARM, L_ARM_T = v(LATCH["offset_x"]), v(LATCH["root_half"]), v(LATCH["arm_length"]), v(LATCH["arm_thickness"])
+L_SLOT, L_NUB, L_CATCH, L_GAP = v(LATCH["arm_slot"]), v(LATCH["nub_length"]), v(LATCH["catch"]), v(LATCH["post_gap"])
+L_POST, L_BAR, L_PLAY = v(LATCH["post_thickness"]), v(LATCH["bar"]), v(LATCH["play"])
+L_WIN, L_END, L_GUSSET = v(LATCH["window_margin"]), v(LATCH["post_margin"]), v(LATCH["gusset"])
+PAD, PAD_GAP = v(LATCH["front_pad"]), v(LATCH["front_pad_gap"])
+POKE_D = v(S["hex_socket"]["poke_hole"])
 
 # interior box (global coords)
 IX0, IX1 = -MX, PI_L + MX + BAY
@@ -164,6 +189,29 @@ BTN_D_PIN = BTN_D_BOT - BTN_HDR_TOP + PIN_T / 2   # axis of the header pins
 BTN_D_PLUG = (BTN_D_PIN - BTN_PLUG_T / 2, BTN_D_PIN + BTN_PLUG_T / 2)
 LIP_IN = FIT + LIP                                # inner face of the lid's alignment lip, measured from the wall
 
+# lid snap, in a wall's frame (d = depth in from the wall's outer face). The tongue hangs from the lid's skin
+# SNAP_GAP inside the wall; its bump points at the wall and sits under a sloped lip cut into the shell wall
+SNAP_BUMP = SNAP_ENG + SNAP_GAP                   # how far the bump stands out from the tongue
+SNAP_D = WALL + SNAP_GAP                          # the tongue's outer face
+SNAP_POCKET = SNAP_ENG + 0.3                      # depth of the shell's pocket: the bump's tip stays 0.3 off its back
+SNAP_Z_CATCH = SPLIT - SNAP_LIP                   # where the shell's catch face meets the wall's inner face
+SNAP_Z_BUMP = SNAP_Z_CATCH + SNAP_GAP / SNAP_CATCH    # top of the bump's catch face, on the same slope
+SNAP_Z_NOSE = SNAP_Z_BUMP - SNAP_BUMP / SNAP_CATCH    # bump tip, upper edge
+SNAP_Z_LEAD = SNAP_Z_NOSE - SNAP_FLAT - SNAP_BUMP / SNAP_LEAD   # where the lead-in runs out
+SNAP_Z_TIP = SNAP_Z_LEAD - SNAP_FLAT
+
+# screen latch, measured outward from the screen PCB's long edges (n)
+N_BODY = FIT + RIM_W                              # edge of the frame's body = outer face of the lid's rim
+N_ARM0 = N_BODY + L_SLOT                          # spring arm, inner and outer face
+N_ARM1 = N_ARM0 + L_ARM_T
+N_NUB = N_ARM1 + L_CATCH
+N_POST0 = N_ARM1 + L_GAP                          # lid wall the nubs click into
+N_POST1 = N_POST0 + L_POST
+L_XC = SCR_O[0] + S_L / 2 + L_OFF                 # latch centre
+L_HALF = L_ROOT + L_ARM + L_WIN + L_END           # half length of the lid wall
+Z_BAR_TOP = Z_RET_BOT - L_PLAY                    # the bar under each window: the nub hooks over it
+Z_BAR_BOT = Z_BAR_TOP - L_BAR
+
 
 def rbox(x0, y0, z0, x1, y1, z1, r=0.0):
     wp = cq.Workplane("XY").box(x1 - x0, y1 - y0, z1 - z0, centered=False).translate((x0, y0, z0))
@@ -196,33 +244,68 @@ def prism_u(u0, u1, pts):
     return cq.Workplane("YZ").polyline(pts).close().extrude(u1 - u0).translate((u0, 0, 0))
 
 
-CORNER_BOSSES = [(IX0 + 3.5, IY0 + 3.5), (IX1 - 3.5, IY0 + 3.5), (IX0 + 3.5, IY1 - 3.5), (IX1 - 3.5, IY1 - 3.5)]
-
-
-def wall_frame():
-    """(rotation about Z, origin x, origin y) that puts the button frame on the chosen wall."""
+def frame(wall, along):
+    """(rotation about Z, origin x, origin y) of a wall's frame: u runs along the wall from `along`, d is the
+    depth in from the wall's outer face. `along` is x on the long walls (front, back), y on the end walls."""
     x0, y0, x1, y1 = outer_xy()
-    return {"front": (0, BTN_ALONG, y0), "right": (90, x1, BTN_ALONG),
-            "back": (180, BTN_ALONG, y1), "left": (270, x0, BTN_ALONG)}[BTN_WALL]
+    return {"front": (0, along, y0), "right": (90, x1, along), "back": (180, along, y1), "left": (270, x0, along)}[wall]
 
 
-def on_wall(solid):
-    """Button frame (x = u, y = d) -> case frame."""
-    ang, ox, oy = wall_frame()
-    if BTN_FLIP:
+def place(solid, wall, along, flip=False):
+    """Wall frame (x = u, y = d) -> case frame."""
+    ang, ox, oy = frame(wall, along)
+    if flip:
         solid = solid.mirror("YZ")
     return solid.rotate((0, 0, 0), (0, 0, 1), ang).translate((ox, oy, 0))
 
 
-def wall_box(u0, d0, z0, u1, d1, z1):
+def box_on(wall, along, u0, d0, z0, u1, d1, z1, flip=False):
     """The same mapping for a box. Returns (x0, y0, z0, x1, y1, z1) in the case frame."""
-    ang, ox, oy = wall_frame()
-    if BTN_FLIP:
+    ang, ox, oy = frame(wall, along)
+    if flip:
         u0, u1 = -u1, -u0
     c, s = round(math.cos(math.radians(ang))), round(math.sin(math.radians(ang)))
     xs = [ox + u * c - d * s for u in (u0, u1) for d in (d0, d1)]
     ys = [oy + u * s + d * c for u in (u0, u1) for d in (d0, d1)]
     return min(xs), min(ys), z0, max(xs), max(ys), z1
+
+
+def wall_frame():
+    return frame(BTN_WALL, BTN_ALONG)
+
+
+def on_wall(solid):
+    """Button frame -> case frame."""
+    return place(solid, BTN_WALL, BTN_ALONG, BTN_FLIP)
+
+
+def wall_box(u0, d0, z0, u1, d1, z1):
+    return box_on(BTN_WALL, BTN_ALONG, u0, d0, z0, u1, d1, z1, BTN_FLIP)
+
+
+def edge_box(x0, n0, z0, x1, n1, z1, side):
+    """Box beside one of the screen PCB's long edges: n runs outward from the edge. side -1 = the edge toward the
+    front wall, +1 = toward the back wall. Returns (x0, y0, z0, x1, y1, z1)."""
+    edge = SCR_O[1] + (S_W if side > 0 else 0)
+    ya, yb = sorted((edge + side * n0, edge + side * n1))
+    return x0, ya, z0, x1, yb, z1
+
+
+def edge_prism(x0, x1, pts, side):
+    """Prism along x from (n, z) points, beside the same edge."""
+    edge = SCR_O[1] + (S_W if side > 0 else 0)
+    return prism_u(x0, x1, [(edge + side * n, z) for n, z in pts])
+
+
+def port_cut(cx, cz, w, h, r, ch, y_out, y_in):
+    """Opening through the front wall with rounded corners, flared by ch at the outer face."""
+    cut = cq.Workplane("XY").box(w, y_in - y_out + 2, h).edges("|Y").fillet(r).translate((cx, (y_in + y_out) / 2, cz))
+    if ch > 0:
+        big = cq.Sketch().rect(w + 2 * ch, h + 2 * ch).vertices().fillet(r + ch)
+        small = cq.Sketch().rect(w, h).vertices().fillet(r)
+        flare = cq.Workplane("XY").placeSketch(big, small.moved(cq.Location(cq.Vector(0, 0, ch + 0.01)))).loft()
+        cut = cut.union(flare.rotate((0, 0, 0), (1, 0, 0), -90).translate((cx, y_out - 0.01, cz)))
+    return cut
 
 
 # ---------------------------------------------------------------- bottom shell
@@ -231,21 +314,25 @@ def bottom_shell():
     shell = rbox(x0, y0, ZF, x1, y1, SPLIT, CR)
     shell = shell.cut(rbox(IX0, IY0, Z_FLOOR_TOP, IX1, IY1, SPLIT + 1, max(CR - WALL, 0.5)))
 
-    # Pi standoffs with heat-set insert pockets
+    # Pi standoffs, each with a peg up through the board's mounting hole. No screws: the lid's fins hold the
+    # board down on them (pi_hold_down)
     for hx, hy in PI_HOLES:
         shell = shell.union(cyl(hx, hy, Z_FLOOR_TOP - 0.01, 0, STANDOFF_OD))
-        shell = shell.cut(cyl(hx, hy, -INSERT_DEPTH, 0.01, INSERT_HOLE_D))
+        shell = shell.union(cyl(hx, hy, -0.01, PI_T + PEG_H, PEG_D).faces(">Z").chamfer(0.4))
 
-    # lid screw bosses in the corners
-    for bx, by in CORNER_BOSSES:
-        shell = shell.union(cyl(bx, by, Z_FLOOR_TOP - 0.01, SPLIT, 7.0))
-        shell = shell.cut(cyl(bx, by, SPLIT - 6.0, SPLIT + 0.01, INSERT_HOLE_D))
+    # USB-C power, front (y0) wall. The socket's mouth is well behind the wall's outer face, so the opening is
+    # sized for the plug's grip, which has to come through the wall
+    shell = shell.cut(port_cut(UC_X, UC_Z, UC_OPEN[0], UC_OPEN[1], UC_R, UC_CH, y0, IY0))
+    p = PI["ports"]["micro_hdmi_0"]                   # setup only, left as it was
+    cx, cz, w, h = p["center_x"], p["center_z"], p["opening_w"], p["opening_h"]
+    shell = shell.cut(rbox(cx - w / 2, y0 - 1, cz - h / 2, cx + w / 2, IY0 + 1, cz + h / 2, 0))
 
-    # port openings in the front (y0) wall
-    for key in ("usb_c_power", "micro_hdmi_0"):
-        p = PI["ports"][key]
-        cx, cz, w, h = p["center_x"], p["center_z"], p["opening_w"], p["opening_h"]
-        shell = shell.cut(rbox(cx - w / 2, y0 - 1, cz - h / 2, cx + w / 2, IY0 + 1, cz + h / 2, 0))
+    # catch pockets for the lid's tongues: blind, from the inside, with a sloped ceiling the bump sits under
+    floor = SNAP_Z_TIP - SNAP_FLAT
+    for wall, along in SNAP_AT:
+        pts = [(WALL + 0.01, SNAP_Z_CATCH + 0.01 / SNAP_CATCH), (WALL - SNAP_POCKET, SNAP_Z_CATCH - SNAP_POCKET / SNAP_CATCH),
+               (WALL - SNAP_POCKET, floor), (WALL + 0.01, floor)]
+        shell = shell.cut(place(prism_u(-SNAP_W / 2 - 0.5, SNAP_W / 2 + 0.5, pts), wall, along))
 
     # SSD cable slot in the right end wall
     cy, cz, w, h = SSD["center_y"], SSD["center_z"], SSD["w"], SSD["h"]
@@ -304,9 +391,97 @@ def button_shell(shell):
     return shell.union(on_wall(add)).cut(on_wall(button_recess().union(slot)))
 
 
-def button_fit():
-    """Number checks for the side button, and whether its PCB, cradle, plug or lid rib share space with
-    anything else in the case."""
+def keepouts():
+    """Boxes (x0, y0, z0, x1, y1, z1) of what is in the case and does not move."""
+    ox, oy = SCR_O
+    (gx, gy), (gl, gw) = GPIO_HDR["center_xy"], GPIO_HDR["size"]
+    mic_y, (mic_w, _, _) = PI["ports"]["usb2_stack"]["center_y"], v(MIC["body"])
+    mic_x1 = PI_L + JACK_OVERHANG + v(MIC["protrusion_from_port_face"])
+    return {
+        "the Pi's board": (0, 0, 0, PI_L, PI_W, PI_T),
+        "the Pi's USB and Ethernet jacks": (JACKS_X0, 0, 0, PI_L + JACK_OVERHANG, JACKS_Y1, USB_TOP),
+        "the plugs on the GPIO header": (gx - gl / 2, gy - gw / 2, 0, gx + gl / 2, gy + gw / 2, GPIO_TOP + BTN_PLUG),
+        "the mic": (PI_L, mic_y - mic_w / 2, 0, mic_x1, mic_y + mic_w / 2, USB_TOP),
+        "the SSD plug and cable": (PI_L, SSD["center_y"] - SSD["w"] / 2, 0, IX1, SSD["center_y"] + SSD["w"] / 2, USB_TOP),
+        "the screen and its frame": (ox - N_BODY, oy - N_BODY, Z_RET_BOT, ox + S_L + N_BODY, oy + S_W + N_BODY, TOP),
+    }
+
+
+def usbc_plug_box(length=12.0):
+    """The power plug's grip when it is fully in: from the socket's mouth out through the wall."""
+    y_face = -UC_OVERHANG - UC_GAP
+    return (UC_X - UC_GRIP[0] / 2, y_face - length, UC_Z - UC_GRIP[1] / 2, UC_X + UC_GRIP[0] / 2, y_face, UC_Z + UC_GRIP[1] / 2)
+
+
+def fit_checks():
+    """Number checks, then whether anything the case adds (button, lid tongues, Pi fins, screen latch) or the
+    power plug shares space with the Pi, the mic, the SSD plug, the screen or each other."""
+    x0, y0, x1, y1 = outer_xy()
+    # USB-C power
+    recess = -UC_OVERHANG - y0                        # socket mouth behind the wall's outer face
+    side = min(UC_OPEN[0] - UC_GRIP[0], UC_OPEN[1] - UC_GRIP[1]) / 2
+    if recess + UC_GAP > 0 and side < 0.3:
+        warn(f"USB-C: the socket's mouth is {recess:.2f} behind the wall's outer face, so the plug's grip "
+             f"({UC_GRIP[0]} x {UC_GRIP[1]}) must pass the opening ({UC_OPEN[0]} x {UC_OPEN[1]}), and it has "
+             f"{side:.2f} per side (needs 0.3). The plug would stop {max(recess + UC_GAP, 0):.1f} short of fully in.")
+    hd = PI["ports"]["micro_hdmi_0"]
+    pillar = hd["center_x"] - hd["opening_w"] / 2 - UC_X - UC_OPEN[0] / 2
+    if pillar < 2.0:
+        warn(f"Only {pillar:.2f} mm of wall is left between the USB-C and micro-HDMI openings (needs 2.0).")
+    if UC_Z - UC_OPEN[1] / 2 < Z_FLOOR_TOP or UC_Z + UC_OPEN[1] / 2 > SPLIT - 2.5:
+        warn("The USB-C opening runs into the floor or into the lid's lip.")
+    # lid snap
+    if WALL - SNAP_POCKET < 1.0:
+        warn(f"Lid snap: only {WALL - SNAP_POCKET:.2f} mm of shell wall is left behind each catch pocket (needs 1.0).")
+    if SNAP_Z_TIP - SNAP_FLAT < Z_FLOOR_TOP + 1.0:
+        warn(f"Lid snap: the tongues reach the floor (tip at z {SNAP_Z_TIP:.1f}). Reduce catch_lip or the angles.")
+    # screen latch
+    if L_SLOT < N_NUB - N_POST0 + 0.3:
+        warn(f"Screen latch: the arms have {L_SLOT} to move in and need {N_NUB - N_POST0 + 0.3:.1f} to get past the bar.")
+    if N_NUB - N_POST0 < 0.6:
+        warn(f"Screen latch: the nubs reach only {N_NUB - N_POST0:.2f} under the lid's bars (needs 0.6).")
+    for wall, _ in HOLD_AT:
+        if wall == "right":
+            warn("pi_hold_down: the Pi's edge is a port bay away from the right wall. Use front, back or left.")
+    button_checks()
+
+    groups = {
+        "Side button": ({
+            "button PCB and cradle": wall_box(min(BTN_U0, -BTN_BLOCK), WALL, Z_FLOOR_TOP, max(BTN_U1, BTN_BLOCK), BTN_D_BACK,
+                                              max(BTN_PCB_TOP, BTN_BLOCK_TOP + BTN_D_IN - WALL)),
+            "button post buttress": wall_box(-0.8, BTN_D_BACK, Z_FLOOR_TOP, 0.8, BTN_D_BACK + BUTTRESS, SPLIT - 1),
+            "button plug": wall_box(BTN_U1 - BTN_HDR_PIN, BTN_D_PLUG[0], BTN_Z - BTN_HDR_W / 2, BTN_U1 + BTN_PLUG,
+                                    BTN_D_PLUG[1], BTN_Z + BTN_HDR_W / 2),
+            "button hold-down rib": wall_box(-RIB_W / 2, WALL, BTN_PCB_TOP + RIB_GAP, RIB_W / 2, BTN_D_BOT + 0.5, Z_SKIN_BOT),
+        }, f"{BTN_WALL} wall, along = {BTN_ALONG}: move button_mount.along, flip it, or pick another wall"),
+        "Lid snap": ({
+            f"tongue on the {wall} wall at {along}": box_on(wall, along, -SNAP_W / 2 - 0.5, WALL, SNAP_Z_TIP, SNAP_W / 2 + 0.5,
+                                                         SNAP_D + SNAP_T + SNAP_BUMP + 0.3, Z_SKIN_BOT)   # + room to flex
+            for wall, along in SNAP_AT}, "move it in case_v1.lid_snap.positions"),
+        "Pi hold-down": ({
+            f"fin on the {wall} wall at {along}": box_on(wall, along, -HOLD_T / 2, WALL, PI_T + HOLD_GAP, HOLD_T / 2,
+                                                      WALL + (MX if wall == "left" else MY) + HOLD_REACH, Z_SKIN_BOT)
+            for wall, along in HOLD_AT}, "move it in case_v1.pi_hold_down.positions"),
+        "Screen latch": ({
+            f"lid wall and frame arms on the {'back' if s > 0 else 'front'} side":
+                edge_box(L_XC - L_HALF, N_BODY, Z_BAR_BOT, L_XC + L_HALF, N_POST1 + L_GUSSET, Z_SKIN_BOT, s)
+            for s in (-1, 1)}, "change screen_latch.offset_x or move the screen"),
+        "USB-C power": ({"plug": usbc_plug_box()}, "the plug needs a clear path"),
+    }
+    fixed, names = keepouts(), list(groups)
+    for gi, gname in enumerate(names):
+        boxes, advice = groups[gname]
+        rest = dict(fixed)
+        for other in names[gi + 1:]:
+            rest.update({f"the {k}": b for k, b in groups[other][0].items()})
+        for mname, a in boxes.items():
+            for oname, b in rest.items():
+                if all(a[k] < b[k + 3] - 1e-6 and b[k] < a[k + 3] - 1e-6 for k in range(3)):
+                    warn(f"{gname}: the {mname} and {oname} share space ({advice}).")
+
+
+def button_checks():
+    """Number checks for the side button."""
     if BTN_PLATE_T < 1.0:
         warn(f"Only {BTN_PLATE_T:.2f} mm of plastic between the button's recess and its switch body (needs 1.0). "
              f"Check switch_body_top_from_pcb_bottom and press_travel.")
@@ -322,35 +497,6 @@ def button_fit():
              f"{BTN_BLOCK:.1f}). Reduce button_mount.recess_rim or recess_gap.")
     if BTN_BLOCK_TOP > Z_SKIN_BOT:
         warn(f"Button: the recess reaches the lid's skin ({BTN_BLOCK_TOP:.1f} > {Z_SKIN_BOT:.1f}).")
-    mine = {
-        "button PCB and cradle": wall_box(min(BTN_U0, -BTN_BLOCK), WALL, Z_FLOOR_TOP, max(BTN_U1, BTN_BLOCK), BTN_D_BACK,
-                                          max(BTN_PCB_TOP, BTN_BLOCK_TOP + BTN_D_IN - WALL)),
-        "button post buttress": wall_box(-0.8, BTN_D_BACK, Z_FLOOR_TOP, 0.8, BTN_D_BACK + BUTTRESS, SPLIT - 1),
-        "button plug": wall_box(BTN_U1 - BTN_HDR_PIN, BTN_D_PLUG[0], BTN_Z - BTN_HDR_W / 2, BTN_U1 + BTN_PLUG, BTN_D_PLUG[1],
-                                BTN_Z + BTN_HDR_W / 2),
-        "button hold-down rib": wall_box(-RIB_W / 2, WALL, BTN_PCB_TOP + RIB_GAP, RIB_W / 2, BTN_D_BOT + 0.5, Z_SKIN_BOT),
-    }
-    ox, oy = SCR_O
-    rim = FIT + 1.2
-    (gx, gy), (gl, gw) = GPIO_HDR["center_xy"], GPIO_HDR["size"]
-    mic_y, (mic_w, _, _) = PI["ports"]["usb2_stack"]["center_y"], v(MIC["body"])
-    mic_x1 = PI_L + JACK_OVERHANG + v(MIC["protrusion_from_port_face"])
-    others = {
-        "the Pi's board": (0, 0, 0, PI_L, PI_W, PI_T),
-        "the Pi's USB and Ethernet jacks": (JACKS_X0, 0, 0, PI_L + JACK_OVERHANG, JACKS_Y1, USB_TOP),
-        "the plugs on the GPIO header": (gx - gl / 2, gy - gw / 2, 0, gx + gl / 2, gy + gw / 2, GPIO_TOP + BTN_PLUG),
-        "the mic": (PI_L, mic_y - mic_w / 2, 0, mic_x1, mic_y + mic_w / 2, USB_TOP),
-        "the SSD plug and cable": (PI_L, SSD["center_y"] - SSD["w"] / 2, 0, IX1, SSD["center_y"] + SSD["w"] / 2, USB_TOP),
-        "the screen": (ox - rim, oy - rim, Z_RET_BOT, ox + S_L + rim, oy + S_W + rim, TOP),
-        "the screen retainer tabs": (ox + S_L / 2 - 6, oy - rim - 9, Z_RET_BOT, ox + S_L / 2 + 6, oy + S_W + rim + 9, Z_SKIN_BOT),
-    }
-    for i, (bx, by) in enumerate(CORNER_BOSSES):
-        others[f"corner boss {i + 1}"] = (bx - 3.5, by - 3.5, Z_FLOOR_TOP, bx + 3.5, by + 3.5, TOP)
-    for mname, a in mine.items():
-        for oname, b in others.items():
-            if all(a[k] < b[k + 3] and b[k] < a[k + 3] for k in range(3)):
-                warn(f"Side button: the {mname} and {oname} share space ({BTN_WALL} wall, along = {BTN_ALONG}). "
-                     f"Move button_mount.along, flip it, or pick another wall.")
 
 
 # ---------------------------------------------------------------- lid parts
@@ -426,12 +572,22 @@ def screen_pocket(lid):
             warn(f"Only {TOP - z_led:.2f} mm of lid skin is left over the circuit strip beside the glass. Measure "
                  f"screen.ledge_step; if it really is under 0.8, widen the window to panel_length instead.")
 
-    # locating rim around the PCB outline, under the skin, down past the PCB back face
-    rim_w = 1.2
-    rim = rbox(ox - FIT - rim_w, oy - FIT - rim_w, Z_SPCB_BACK - 0.6, ox + S_L + FIT + rim_w,
-               oy + S_W + FIT + rim_w, Z_SKIN_BOT + 0.01, 0)
-    rim = rim.cut(rbox(ox - FIT, oy - FIT, Z_SPCB_BACK - 1, ox + S_L + FIT, oy + S_W + FIT, Z_SKIN_BOT + 1, 0))
+    # locating rim around the PCB outline, under the skin, down past the PCB back face. Along the two long
+    # edges it runs on down to the frame's top face: that is the frame's stop
+    rim = rbox(ox - N_BODY, oy - N_BODY, Z_SPCB_BACK - 0.6, ox + S_L + N_BODY, oy + S_W + N_BODY, Z_SKIN_BOT + 0.01, 0)
+    for s in (-1, 1):
+        rim = rim.union(rbox(*edge_box(ox - N_BODY, FIT, Z_RET_TOP, ox + S_L + N_BODY, N_BODY, Z_SPCB_BACK - 0.59, s)))
+    rim = rim.cut(rbox(ox - FIT, oy - FIT, Z_RET_TOP - 1, ox + S_L + FIT, oy + S_W + FIT, Z_SKIN_BOT + 1, 0))
     lid = lid.union(rim)
+
+    # pads on the bare ends of the PCB's front face: the screen cannot slide out of the frame's sockets
+    z_pad = Z_SPCB_FRONT + PAD_GAP
+    ym = oy + S_W / 2
+    for xa, xb in ((ox, gx0 - (PANEL_L - G_W)), (gx0 + G_W, ox + S_L)):
+        xm = (xa + xb) / 2
+        if xb - xa < PAD[0] + 2 * win + 0.4:
+            warn(f"Screen: no room for a {PAD[0]} mm front pad between x {xa:.1f} and {xb:.1f}.")
+        lid = lid.union(rbox(xm - PAD[0] / 2, ym - PAD[1] / 2, z_pad, xm + PAD[0] / 2, ym + PAD[1] / 2, Z_SKIN_BOT + 0.01, 0))
 
     # screw-head relief: heads rise HEAD_H above the PCB front face
     head_top = Z_SPCB_FRONT + HEAD_H
@@ -446,14 +602,17 @@ def screen_pocket(lid):
              f"and will show. Fix: measure the heads' depth below the glass face (screw_head_height = glass_thickness "
              f"- that depth); if they really are this tall, swap to low-profile screws, or move the screen out by {head_top + 0.3 - TOP + 0.4:.1f} mm so the glass stands proud.")
 
-    # retainer bosses (heat-set inserts), above and below the screen, at the screen's mid-X
-    for by in (oy - FIT - rim_w - 4.5, oy + S_W + FIT + rim_w + 4.5):
-        bx = ox + S_L / 2
-        lid = lid.union(cyl(bx, by, Z_RET_TOP, Z_SKIN_BOT + 0.01, 7.0))
-        lid = lid.cut(cyl(bx, by, Z_RET_TOP - 0.1, min(Z_RET_TOP + 5.0, Z_SKIN_BOT), INSERT_HOLE_D))
-    if Z_SKIN_BOT - Z_RET_TOP < INSERT_DEPTH:
-        warn(f"Retainer bosses are only {Z_SKIN_BOT - Z_RET_TOP:.1f} mm tall: too short for the heat-set inserts "
-             f"({INSERT_DEPTH}). Raise top_z or use shorter inserts.")
+    # latch walls beside the two long edges: the frame's four nubs click into the windows and sit on the bar
+    # under each one. Face-down, each bar prints as a short bridge
+    for s in (-1, 1):
+        post = rbox(*edge_box(L_XC - L_HALF, N_POST0, Z_BAR_BOT, L_XC + L_HALF, N_POST1, Z_SKIN_BOT + 0.01, s))
+        for e in (-1, 1):
+            xa, xb = sorted((L_XC + e * (L_ROOT + L_ARM - L_NUB - L_WIN), L_XC + e * (L_ROOT + L_ARM + L_WIN)))
+            post = post.cut(rbox(*edge_box(xa, N_POST0 - 0.1, Z_BAR_TOP, xb, N_POST1 + 0.1, Z_RET_TOP + 0.4, s)))
+        for xg in (L_XC - L_HALF, L_XC - L_ARM_T / 2, L_XC + L_HALF - L_ARM_T):
+            post = post.union(edge_prism(xg, xg + L_ARM_T, [(N_POST1 - 0.01, Z_SKIN_BOT + 0.01), (N_POST1 + L_GUSSET, Z_SKIN_BOT + 0.01),
+                                                            (N_POST1 - 0.01, Z_BAR_BOT)], s))
+        lid = lid.union(post)
     return lid
 
 
@@ -484,14 +643,28 @@ def lid():
     taper = cq.Workplane("XY").rect(a, b).workplane(offset=LIP_IN).rect(a + 2 * LIP_IN + 0.1, b + 2 * LIP_IN + 0.1).loft()
     lip = lip.cut(taper.translate(((IX0 + IX1) / 2, (IY0 + IY1) / 2, SPLIT + 1.0)))
     body = body.union(lip)
-    # corner columns for the lid screws (clearance hole + counterbore from the top)
-    for bx, by in CORNER_BOSSES:
-        body = body.union(cyl(bx, by, SPLIT, Z_SKIN_BOT + 0.01, 7.0))
-        body = body.cut(cyl(bx, by, SPLIT - 3, TOP + 1, 2.9))
-        body = body.cut(cyl(bx, by, TOP - 2.6, TOP + 1, 5.4))
-    # lip must not block the corner bosses
-    for bx, by in CORNER_BOSSES:
-        body = body.cut(cyl(bx, by, SPLIT - 2.5, SPLIT, 7.6))
+
+    # snap tongues: no lid screws. Each hangs from the skin just inside the wall, with a root fillet, and the lip
+    # is cut away around it so it can flex. Its bump clicks under the catch in the shell wall (bottom_shell)
+    tongue = prism_u(-SNAP_W / 2, SNAP_W / 2, [
+        (SNAP_D, Z_SKIN_BOT + 0.01), (SNAP_D, SNAP_Z_BUMP), (SNAP_D - SNAP_BUMP, SNAP_Z_NOSE),
+        (SNAP_D - SNAP_BUMP, SNAP_Z_NOSE - SNAP_FLAT), (SNAP_D, SNAP_Z_LEAD), (SNAP_D, SNAP_Z_TIP),
+        (SNAP_D + SNAP_T, SNAP_Z_TIP), (SNAP_D + SNAP_T, Z_SKIN_BOT - SNAP_T), (SNAP_D + 2 * SNAP_T, Z_SKIN_BOT + 0.01)])
+    for wall, along in SNAP_AT:
+        body = body.cut(rbox(*box_on(wall, along, -SNAP_W / 2 - 1, WALL, SPLIT - 2.5, SNAP_W / 2 + 1,
+                                     WALL + LIP_IN + 0.3, SPLIT + 1.2 + LIP_IN)))
+        body = body.union(place(tongue, wall, along))
+
+    # fins that end just above the Pi's edge: with the lid on, the board cannot lift off its pegs. Above the split
+    # a fin is part of the lid wall; below it, it runs down inside the shell wall
+    for wall, along in HOLD_AT:
+        d1 = WALL + (MX if wall == "left" else MY) + HOLD_REACH
+        body = body.union(rbox(*box_on(wall, along, -HOLD_T / 2, WALL - 0.01, SPLIT, HOLD_T / 2, d1, Z_SKIN_BOT + 0.01)))
+        body = body.union(rbox(*box_on(wall, along, -HOLD_T / 2, WALL + FIT, PI_T + HOLD_GAP, HOLD_T / 2, d1, SPLIT + 0.01)))
+
+    # coin slot in the lower edge, to twist the lid off
+    body = body.cut(rbox(*box_on(PRY["wall"], PRY["along"], -PRY["width"] / 2, -0.1, SPLIT - 0.1, PRY["width"] / 2,
+                                 PRY["depth"], SPLIT + PRY["height"])))
     body = soc_vent(body)
     if FAN_FITTED:
         body = fan_holder(body)
@@ -500,26 +673,29 @@ def lid():
 
 
 def screen_retainer():
+    """The screen's frame. The four hex standoffs on the back of the screen push into the corner sockets (the
+    screen's own screws hold the standoffs to its PCB). Two spring arms on each long side carry a nub that clicks
+    into the lid's latch walls. Prints flat, sockets up, no support."""
     ox, oy = SCR_O
-    rim_w = 1.2
-    ret = rbox(ox, oy - FIT - rim_w - 9.0, Z_RET_BOT, ox + S_L, oy + S_W + FIT + rim_w + 9.0, Z_RET_TOP, 0)
+    ret = rbox(ox, oy - N_BODY, Z_RET_BOT, ox + S_L, oy + S_W + N_BODY, Z_RET_TOP, 0)
     # window in the middle: clears the PH2.0 socket and saves plastic, keeps 6 mm around the holes
     ret = ret.cut(rbox(ox + 6, oy + 6, Z_RET_BOT - 1, ox + S_L - 6, oy + S_W - 6, Z_RET_TOP + 1, 0))
     # side cut so the PH2.0 cable can leave on the connector side
     ret = ret.cut(rbox(ox - 1, oy + 8, Z_RET_BOT - 1, ox + 6.01, oy + S_W - 8, Z_RET_TOP + 1, 0))
-    # trim the ears to tabs at mid-X
-    ret = ret.cut(rbox(ox - 1, oy - 20, Z_RET_BOT - 1, ox + S_L / 2 - 6, oy - FIT, Z_RET_TOP + 1, 0))
-    ret = ret.cut(rbox(ox + S_L / 2 + 6, oy - 20, Z_RET_BOT - 1, ox + S_L + 1, oy - FIT, Z_RET_TOP + 1, 0))
-    ret = ret.cut(rbox(ox - 1, oy + S_W + FIT, Z_RET_BOT - 1, ox + S_L / 2 - 6, oy + S_W + 20, Z_RET_TOP + 1, 0))
-    ret = ret.cut(rbox(ox + S_L / 2 + 6, oy + S_W + FIT, Z_RET_BOT - 1, ox + S_L + 1, oy + S_W + 20, Z_RET_TOP + 1, 0))
-    # hex sockets + screw clearance through the floor
+    for s in (-1, 1):
+        ret = ret.union(rbox(*edge_box(L_XC - L_ROOT, N_BODY - 0.01, Z_RET_BOT, L_XC + L_ROOT, N_ARM1, Z_RET_TOP, s)))
+        for e in (-1, 1):
+            xa, xb = sorted((L_XC + e * (L_ROOT - 0.01), L_XC + e * (L_ROOT + L_ARM)))
+            ret = ret.union(rbox(*edge_box(xa, N_ARM0, Z_RET_BOT, xb, N_ARM1, Z_RET_TOP, s)))
+            xa, xb = sorted((L_XC + e * (L_ROOT + L_ARM - L_NUB), L_XC + e * (L_ROOT + L_ARM)))
+            # nub: flat underneath (it sits on the lid's bar), 45 degree lead-in on the side that goes in first
+            ret = ret.union(edge_prism(xa, xb, [(N_ARM1 - 0.01, Z_RET_BOT), (N_NUB, Z_RET_BOT), (N_NUB, Z_RET_TOP - L_CATCH),
+                                                (N_ARM1 - 0.01, Z_RET_TOP)], s))
+    # blind hex sockets, with a small hole through the floor to push a standoff back out
     for hx, hy in S_HOLES:
         x, y = ox + hx, oy + hy
         ret = ret.cut(hexprism(x, y, Z_RET_TOP - SOCK_DEPTH, Z_RET_TOP + 0.1, SOCK_AF))
-        ret = ret.cut(cyl(x, y, Z_RET_BOT - 0.1, Z_RET_TOP, THREAD_D + 0.4))
-    # M2.5 clearance holes in the tabs
-    for by in (oy - FIT - rim_w - 4.5, oy + S_W + FIT + rim_w + 4.5):
-        ret = ret.cut(cyl(ox + S_L / 2, by, Z_RET_BOT - 0.1, Z_RET_TOP + 0.1, 2.9))
+        ret = ret.cut(cyl(x, y, Z_RET_BOT - 0.1, Z_RET_TOP, POKE_D))
     return ret
 
 
@@ -549,18 +725,46 @@ def coupon_hex():
     for i, af in enumerate((2.9, 3.0, 3.1)):
         cx = 6 + i * 9
         plate = plate.cut(hexprism(cx, 6, RETAINER_FLOOR, SOCK_DEPTH + RETAINER_FLOOR + 0.1, af))
-        plate = plate.cut(cyl(cx, 6, -0.1, RETAINER_FLOOR + 0.1, THREAD_D + 0.4))
+        plate = plate.cut(cyl(cx, 6, -0.1, RETAINER_FLOOR + 0.1, POKE_D))
         for k in range(i + 1):
             plate = plate.cut(rbox(cx - 2 + k * 1.6, -0.1, -0.1, cx - 1.4 + k * 1.6, 1.2, 10, 0))
     return plate
 
 
 def coupon_screen():
-    """A slice of the lid around the screen: print this first (~30 min) to check the glass fit."""
-    full = lid()
+    """The lid's skin around the screen, with everything the screen needs: window, rim, pads, latch walls.
+    Print it face-down with screen_retainer: check the glass is flush and the frame clicks in and comes out."""
     ox, oy = SCR_O
-    box = rbox(ox - 6, oy - 6, Z_SPCB_BACK - 1.0, ox + S_L + 6, oy + S_W + 6, TOP + 0.01, 0)
-    return full.intersect(box)
+    m = N_POST1 + L_GUSSET + 1.0
+    return screen_pocket(rbox(ox - 6, oy - m, Z_SKIN_BOT, ox + S_L + 6, oy + S_W + m, TOP, 1.0))
+
+
+def coupon_usbc():
+    """The shell's corner at the USB-C opening, with one standoff and its peg. Sit the Pi's corner hole on the peg,
+    hold the board level and push the power plug home through the opening."""
+    x0, y0, _, _ = outer_xy()
+    hx, hy = PI_HOLES[0]
+    return bottom_shell().intersect(rbox(x0, y0, ZF, UC_X + UC_OPEN[0] / 2 + 3, hy + STANDOFF_OD / 2 + 1, SPLIT))
+
+
+def snap_corner():
+    """The corner next to the first tongue in lid_snap.positions (it must be on an end wall)."""
+    x0, y0, x1, y1 = outer_xy()
+    wall, along = SNAP_AT[0]
+    xa, xb = (x0, x0 + 12) if wall == "left" else (x1 - 12, x1)
+    ya, yb = (y0, along + SNAP_W / 2 + 4) if along < (y0 + y1) / 2 else (along - SNAP_W / 2 - 4, y1)
+    return xa, ya, xb, yb
+
+
+def coupon_snap_lid():
+    """One corner of the lid with one tongue. Print face-down like the lid, press onto coupon_snap_shell."""
+    xa, ya, xb, yb = snap_corner()
+    return lid().intersect(rbox(xa, ya, ZF, xb, yb, TOP + 0.01))
+
+
+def coupon_snap_shell():
+    xa, ya, xb, yb = snap_corner()
+    return bottom_shell().intersect(rbox(xa, ya, ZF - 0.01, xb, yb, SPLIT + 0.01))
 
 
 PARTS = {
@@ -571,6 +775,9 @@ PARTS = {
     "coupon_button_mount": coupon_button_mount,
     "coupon_hex": coupon_hex,
     "coupon_screen": coupon_screen,
+    "coupon_usbc": coupon_usbc,
+    "coupon_snap_lid": coupon_snap_lid,
+    "coupon_snap_shell": coupon_snap_shell,
 }
 
 
@@ -579,10 +786,21 @@ def report():
         f"Interior: X {IX0:.2f}..{IX1:.2f} ({IX1 - IX0:.2f})  Y {IY0:.2f}..{IY1:.2f} ({IY1 - IY0:.2f})",
         f"Outer footprint: {IX1 - IX0 + 2 * WALL:.1f} x {IY1 - IY0 + 2 * WALL:.1f} mm, height {TOP - ZF:.1f} mm",
         f"z: floor bottom {ZF}, PCB bottom 0, split {SPLIT}, lid face {TOP}",
-        f"Screen: PCB front {Z_SPCB_FRONT:.2f}, back {Z_SPCB_BACK:.2f}, retainer {Z_RET_BOT:.2f}..{Z_RET_TOP:.2f} "
-        f"(USB top {USB_TOP}, clearance {Z_RET_BOT - USB_TOP:.2f})",
-        f"Screen back parts end at {Z_SPCB_BACK - BACK_PARTS:.2f}; retainer top {Z_RET_TOP:.2f} "
-        f"(retainer window clears the socket)",
+        f"Screen: PCB front {Z_SPCB_FRONT:.2f}, back {Z_SPCB_BACK:.2f}, frame {Z_RET_BOT:.2f}..{Z_RET_TOP:.2f} "
+        f"(USB top {USB_TOP}, clearance {Z_BAR_BOT - USB_TOP:.2f} under the lid's latch walls)",
+        f"Screen back parts end at {Z_SPCB_BACK - BACK_PARTS:.2f}; frame top {Z_RET_TOP:.2f} "
+        f"(the frame's window clears the socket)",
+        f"Screen latch: 4 nubs, {N_NUB - N_POST0:.1f} under the lid's bars, {L_PLAY} play; arms {L_ARM} x {L_ARM_T} flex "
+        f"{N_NUB - N_POST0:.1f} = {150 * L_ARM_T * (N_NUB - N_POST0) / (L_ARM - L_NUB / 2) ** 2:.1f} % strain. "
+        f"Lid walls x {L_XC - L_HALF:.2f}..{L_XC + L_HALF:.2f}, {N_POST0:.1f}..{N_POST1:.1f} outside the PCB's long edges",
+        f"USB-C power: opening {UC_OPEN[0]} x {UC_OPEN[1]} (corners r {UC_R}) at x {UC_X}, z {UC_Z}, front wall. Socket "
+        f"mouth {-UC_OVERHANG - outer_xy()[1]:.2f} behind the outer face; a {UC_GRIP[0]} x {UC_GRIP[1]} grip has "
+        f"{(UC_OPEN[0] - UC_GRIP[0]) / 2:.2f} per side and goes {-UC_OVERHANG - UC_GAP - outer_xy()[1]:.2f} into the wall",
+        f"Lid snap: {len(SNAP_AT)} tongues {SNAP_W} x {SNAP_T}, bump {SNAP_BUMP:.1f} at z {SNAP_Z_NOSE:.1f}, {SNAP_ENG} under a "
+        f"{SNAP_LIP} lip; flex {SNAP_ENG} over {Z_SKIN_BOT - SNAP_Z_NOSE:.1f} = "
+        f"{150 * SNAP_T * SNAP_ENG / (Z_SKIN_BOT - SNAP_Z_NOSE) ** 2:.1f} % strain. No screws, no inserts",
+        f"Pi: on {len(PI_HOLES)} pegs {PEG_D} round, {PEG_H} above the board; {len(HOLD_AT)} lid fins end {HOLD_GAP} above it, "
+        f"{HOLD_REACH} in from the edge",
         f"Button: {BTN_WALL} wall, along = {BTN_ALONG}, stem z {BTN_Z:.2f}. Cap base {BTN_RECESS:.1f} behind the outer face "
         f"in a {BTN_BORE:.1f} round recess, cap stands {BTN_CAP_H - BTN_RECESS:.1f} proud. Plunger slot {BTN_HOLE:.1f} wide "
         f"through a {BTN_PLATE_T:.1f} plate. PCB z {BTN_SEAT:.1f}..{BTN_PCB_TOP:.1f}, {BTN_D_TOP:.1f}..{BTN_D_BOT:.1f} in "
@@ -600,7 +818,7 @@ if __name__ == "__main__":
     a = ap.parse_args()
     for line in report():
         print(line)
-    button_fit()
+    fit_checks()
     if a.check:
         lid()
         for w in WARNINGS:

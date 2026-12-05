@@ -50,6 +50,7 @@ bash software/scripts/install_services.sh ~/models/<model>.gguf   # starts on bo
 pip install cadquery pyyaml
 python3 hardware/cad/case.py           # STL + STEP in hardware/cad/out/
 ```
+No screws, inserts or glue: the lid clicks onto the shell, the Pi sits on pegs and the screen frame clicks into the lid. Print the coupons first (`hardware/ASSEMBLY.md`).
 
 ## Docs
 
