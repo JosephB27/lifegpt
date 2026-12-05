@@ -35,12 +35,33 @@ class SpeechToText:
         return re.sub(r"\s+", " ", text)
 
 
+def plain(md):
+    """Library passages are markdown: ### headings in 69% of them, "- " bullets in 57%, **bold** in 31%.
+    On a 2 inch screen and in a 1B model's prompt the marks are noise. Keep the lines, drop the marks."""
+    out = []
+    for ln in re.sub("[\u00a0\u2009\u202f\t]", " ", md).split("\n"):
+        ln = ln.strip()
+        head = re.match(r"#{1,6}\s*(.+)", ln)
+        if head:
+            ln = head.group(1).rstrip(" :#") + ":"
+        ln = re.sub(r"^[-*+]\s+", "• ", ln)
+        ln = re.sub(r"\*\*(.+?)\*\*", r"\1", ln)
+        ln = re.sub(r"(?<![\w*])\*([^*\s][^*]*)\*(?![\w*])", r"\1", ln)     # *italic*, but not 2 * 3 * 4
+        ln = ln.replace("`", "")
+        if ln:
+            out.append(ln)
+    return "\n".join(out)
+
+
 class Library:
     def __init__(self, folder):
         self.fa = FieldArchive(folder)
 
     def search(self, q, k=3):
-        return self.fa.search(q, k=k)
+        hits = self.fa.search(q, k=k)
+        for h in hits:
+            h["text"] = plain(h["text"])
+        return hits
 
 
 class AnswerModel:

@@ -29,7 +29,7 @@ def make_library(folder, meta=()):
       importance INTEGER, lat REAL, lon REAL, country TEXT, osm TEXT, wikidata TEXT, source_url TEXT);
     """)
     for i, t in enumerate(TITLES, 1):
-        text = "Purify creek water by boiling it. " * 20
+        text = "Purify creek water by boiling it. " * 4      # short enough for one screen per source card
         con.execute("INSERT INTO entries VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (i, t.lower(), t, "water", "howto", "", json.dumps(["Boil 1 minute."]), "water", 4, 6.0,
                      "FM 21-76", "", "public domain"))
