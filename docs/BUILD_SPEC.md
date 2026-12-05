@@ -67,7 +67,7 @@ All three work with the Pi 4 and need no soldering. Details below.
 | Interface | 4-wire SPI, write-only: DIN (MOSI), CLK, CS, DC, RST, BL |
 | Power | VCC 3.3 V or 5 V. **Use 3.3 V on the Pi** so logic levels match. Backlight ~60 mA (3 white LEDs). |
 | Active area | 30.60 × 40.80 mm |
-| Module size | 58.0 × 35.0 mm |
+| Module size | 58.0 × 35.0 mm (measured: 58.3 × 35.6) |
 | Pixel pitch | 0.1275 mm |
 | Connector | PH2.0 8-pin, **20 cm PH2.0-to-Dupont cable included** (plugs straight onto the Pi header) |
 | Mounting | Four corner holes with standoffs. Measure the hole spacing with calipers before CAD. |
@@ -155,7 +155,10 @@ btn.when_released = released
 | What | Measured | Notes |
 |---|---|---|
 | PCB thickness (board only) | **1.4 mm** | From the side view |
-| Board top surface → top of corner screw heads | **2.8 mm** | Screws in all 4 corners |
+| Board → top of corner screw heads | **2.8 mm** | Screws in all 4 corners. Read as from the board's bottom face (heads 1.4 above the front), because the heads sit well below the 2.9 glass in the side photo. To confirm. |
+| PCB length × width | **58.3 × 35.6 mm** | From the Dec 3 sketch (`docs/images/measure_screen_front.jpg`) |
+| Board bottom → glass top | **4.3 mm** | So the glass stands 2.9 above the board |
+| Overall height, glass top → standoff ends | **9.6 mm** | So the standoffs are 5.3 long |
 | Glass width | **44.0 mm** | The drawing says 47.8 mm, but that includes the circuit/flex strip next to the glass. The glass itself is 44.0 mm. |
 | Glass position (horizontal) | Right-aligned, **starts 4.8 mm from the board's right edge** | So the glass isn't centred on the board. The extra width on the left is the pin-label/circuit strip. |
 | Glass height | About the full board height, offset | Exact height and top/bottom offsets: confirm from the drawing |
@@ -165,28 +168,33 @@ btn.when_released = released
 **Case design rules for the screen (from Joseph's notes)**
 
 1. **Only the glass is flush.** The 44.0 mm glass sits flush with the case face, which is the print-bed side when the lid is printed face-down. The PCB, the circuit strip and the corner screw heads all sit in a deeper stepped pocket behind it, so nothing but glass shows at the surface.
-2. **Pocket depth stack (front to back):** glass face at 0 → the screw heads and board front need clearance down to 2.8 mm (screw-head height above the board) → PCB 1.4 mm → parts and PH2.0 socket on the back (to measure). Add ~0.2–0.3 mm on every depth for print tolerance.
+2. **Pocket depth stack (front to back):** glass face at 0 → board front at 2.9, with the screw heads 1.4 above it (1.5 below the face) → PCB 1.4 mm → standoffs, parts and PH2.0 socket on the back, to 9.6. Add ~0.2–0.3 mm on every depth for print tolerance.
 3. **Window opening:** 44.0 mm wide, aligned 4.8 mm in from the board's right edge, not centred on the board. The board pocket gets ~0.3 mm clearance per side.
 4. **Hex captures for mounting:** four hexagonal pockets, one under each corner hole, that hold the 2.8 mm hex standoffs/nuts so they can't spin. The screen then screws straight down into them. Print size: **~3.0 mm across flats** (2.8 + 0.2 FDM clearance), pocket depth = the hex's length + 0.2 mm, with a through-hole for the screw shank. Flat sides of the hexes all line up with the board edges.
 5. Print the lid face-down so the glass-flush surface comes off the bed perfectly flat.
 
-**Still needed for the screen pocket:** glass height and its top/bottom offsets, mounting-hole centre spacing (both directions), the hex standoffs' length, screw thread/length, and the height of the parts on the back of the board.
+**Still needed for the screen pocket:** glass height and its top/bottom offsets, mounting-hole centre spacing (both directions), screw-head height below the glass, screw thread/length, and the height of the PH2.0 socket.
 
 **DIYables Button Module (Talk button)**
 
 | What | Measured | Notes |
 |---|---|---|
-| Cap footprint | **5.4 × 5.4 mm**, roughly square | Use this for the panel hole |
-| Panel hole | **5.4 mm square opening** | Lets the cap snap onto the switch stem (the "clicker") through the wall |
-| PCB bottom → base of the cap (cap fully pressed on) | **6.9 mm** | **The critical number** for setting the wall position |
+| Cap footprint | **5.4 × 5.4 mm**, roughly square | The photos show this is the square boss under the cap's round head (~13 mm across). The boss snaps onto the stem |
+| Panel hole | **5.4 mm square opening** (Joseph's note) | Not what is built: see rule 2 |
+| PCB bottom → base of the cap (cap fully pressed on) | **6.9 mm** | **The critical number** for setting the board's depth |
 | PCB bottom → top of the cap | 13.9 mm | For reference only (cap stands ~7.0 mm above its base) |
+| Board | **19.8 × 1.4 mm**, 25.9 with the header pins | Dec 3 sketch (`docs/images/measure_button_cap_off.jpg`). Width ~12 from the photo |
+| Switch body | **11.9 mm** square, top **4.8** above the PCB bottom | Covers the board from edge to edge |
+| Stem | **3.7 mm** square, top **8.8** above the PCB bottom | |
+| Header pins | lie ~**6.0** above the PCB bottom, on the switch side | The sketch reads "6." |
 
-**Case design rules for the button (from Joseph's notes)**
+**Case design rules for the button (from Joseph's notes, with what the photos changed)**
 
 1. **Only the cap sticks out.** The PCB, the black switch body and the header pins all sit behind the case wall. The only thing visible on the outside is the cap.
-2. **Hole:** 5.4 × 5.4 mm square, aligned with the switch stem. Test-print a small coupon first, and go up to 5.6 mm if the cap rubs. A pressed button must never bind on the hole edge.
-3. **Wall position:** set it from the 6.9 mm measurement. The board mounts behind the wall so the cap's base lands at or just above the outer face. Leave room for the button's press travel (~0.3–0.5 mm, confirm by feel) so a pressed cap doesn't bottom out on the case before the switch clicks.
-4. **Mounting:** the PCB is held from behind (printed ledge or clips, or M2 screws if it has holes), so it can't push back when pressed. Leave ~14 mm behind the header pins for the Dupont plugs.
+2. **Hole:** Joseph's note says 5.4 × 5.4 mm square. Built: an 8.4 mm round-bottomed slot for the round plunger collar (~7 mm), hidden under the cap's head. The 5.4 boss sits 6.9–8.9 above the board's back and never enters the wall. Test-print `coupon_button` (8.0 / 8.4 / 8.8). A pressed button must never bind on the hole edge.
+3. **Depth:** set from the 6.9 mm measurement. Joseph's note puts the cap's base at the outer face. Built: the base is 3.1 mm behind the face, at the floor of a 14.5 mm round recess, because a Dupont plug on the header reaches the same height as the cap base and would otherwise lie inside the wall. The cap stands 3.9 mm proud. The recess floor is 0.5 mm below the cap base so a pressed cap doesn't bottom out before the switch clicks (travel ~0.4, confirm by feel).
+4. **Mounting:** the PCB is held from behind by a printed post (it has no holes), and by two ribs beside the switch body, so it can't push back when pressed. 19 mm is left past the header pins for the Dupont plug.
+5. **Which wall (2026-12-04):** a side wall, like a walkie-talkie's talk button, not the top face. Rules 1–4 apply to that wall.
 
 **Raspberry Pi 4 + CanaKit fan**
 
@@ -229,13 +237,13 @@ Use calipers if you can, in millimetres to 0.1 mm. Measure the real parts, not t
 
 | What | Why | Listing says | Yours |
 |---|---|---|---|
-| PCB length × width | Screen pocket in the lid | 58.0 × 35.0 | |
-| Total thickness: glass front to tallest part on the back (the PH2.0 socket) | Pocket depth | — | PCB 1.4; board → screw-head top 2.8 (back parts TBD) |
+| PCB length × width | Screen pocket in the lid | 58.0 × 35.0 | 58.3 × 35.6 |
+| Total thickness: glass front to tallest part on the back (the PH2.0 socket) | Pocket depth | — | PCB 1.4; board bottom → glass top 4.3; overall 9.6; board → screw-head top 2.8 |
 | Glass/panel outline (the glass, not the PCB) | Window recess | — | 44.0 wide, right-aligned 4.8 from right edge (height TBD) |
 | Visible active area (lit pixels only) | Window opening | 40.8 × 30.6 | |
 | Active area offset from the PCB edges (left, right, top, bottom) | Centring the window. The screen isn't centred on the PCB, because the pin-label strip sits on one side | — | |
 | Mounting hole spacing (centre to centre, both directions) and hole diameter | Standoffs / heat-set inserts | — | |
-| Standoff height (if fitted) | Stack height | — | |
+| Standoff height (if fitted) | Stack height | — | 5.3 (9.6 − 4.3) |
 | PH2.0 socket position and which edge the cable exits | Cable routing | — | |
 
 **Kinobo Mini USB Microphone**
@@ -250,11 +258,11 @@ Use calipers if you can, in millimetres to 0.1 mm. Measure the real parts, not t
 
 | What | Why | Yours |
 |---|---|---|
-| Cap diameter, and cap height above the black switch body | Panel hole size and plunger length | Cap 5.4 × 5.4 (square); hole 5.4 square |
+| Cap diameter, and cap height above the black switch body | Panel hole size and plunger length | Cap boss 5.4 × 5.4 (square) under a round head ~13; switch body top 4.8, stem top 8.8 above the PCB bottom |
 | Total height from the PCB bottom to the cap top (pressed and unpressed) | Wall thickness / plunger travel | 13.9 total; PCB bottom → cap base 6.9 |
-| PCB length × width × thickness | Mounting pocket | |
-| Mounting hole diameter and spacing (if it has holes) | Pegs or M2 screws | |
-| Header pin direction and how far they stick out past the PCB | Clearance for Dupont plugs (add ~14 mm for the plug housing) | |
+| PCB length × width × thickness | Mounting pocket | 19.8 × (~12, to measure) × 1.4 |
+| Mounting hole diameter and spacing (if it has holes) | Pegs or M2 screws | no holes |
+| Header pin direction and how far they stick out past the PCB | Clearance for Dupont plugs (add ~14 mm for the plug housing) | bent 90°, along the board, 6.1 past its end, ~6.0 above the PCB bottom |
 | Pin order printed on the board (VCC / OUT / GND) | Wiring check | |
 
 **Raspberry Pi 4 (as it'll sit in the case)**
@@ -439,7 +447,7 @@ Landscape "field brick", roughly **150 × 90 × 50 mm**. The Pi and battery HAT 
 
 **Layout**
 - Screen window ~41 × 31 mm (landscape active area 40.8 × 30.6 mm) behind 1 mm clear acrylic or clear PETG, recessed 1–2 mm. Module footprint 58 × 35 mm.
-- Talk button (red) to the right of the screen, where your thumb lands. Mic grille next to it, with the Kinobo's USB port behind it.
+- Talk button (red) on the side, push-to-talk style (changed 2026-12-04; before: on the top face, right of the screen). Mic grille on the front wall, with the Kinobo's USB port behind it.
 - USB-C charge port, one USB-A, and a recessed power switch on one end
 - Battery door with a captive screw (cells must be swappable, never sealed in)
 - Strap or lanyard points on two corners

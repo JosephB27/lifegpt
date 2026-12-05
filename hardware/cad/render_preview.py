@@ -5,7 +5,8 @@
   python3 render_preview.py assembled                     # one view
 
 Uses VTK, which `pip install cadquery` already brings in. `assembled` is the closed case with stand-ins
-for the screen glass and the button cap, placed from dimensions.yaml.
+for the screen glass and the button cap, placed from dimensions.yaml. `upright` is the same, held like a
+walkie-talkie.
 """
 import math
 import os
@@ -18,15 +19,24 @@ import case
 OUT = case.OUT
 PLASTIC, SHELL, GLASS, CAP = (0.80, 0.80, 0.76), (0.70, 0.70, 0.66), (0.04, 0.04, 0.05), (0.78, 0.10, 0.10)
 
-# name: (parts, camera elevation, azimuth). Lid and shell share one coordinate system, so they stack
+
+def orbit(elev, azim):
+    e, z = math.radians(elev), math.radians(azim)
+    return (math.cos(e) * math.cos(z), math.cos(e) * math.sin(z), math.sin(e))
+
+
+# name: (parts, direction the camera sits in, which way is up in the picture, zoom).
+# Lid and shell share one coordinate system, so they stack
+Z_UP = (0, 0, 1)
 VIEWS = {
-    "assembled": (("bottom_shell", "lid", "glass", "cap"), 38, -118),
-    "lid_top": (("lid",), 50, -118),
-    "lid_underside": (("lid",), -50, -118),
-    "bottom_shell": (("bottom_shell",), 50, -118),
-    "screen_retainer": (("screen_retainer",), 55, -118),
+    "assembled": (("bottom_shell", "lid", "glass", "cap"), (0.3, 0.6, 0.75), (0, 1, 0), 1.25),   # reading way up, top edge toward you
+    "upright": (("bottom_shell", "lid", "glass", "cap"), (-0.25, 0.6, 0.75), (1, 0, 0), 0.85),   # like a walkie-talkie, USB end up
+    "lid_top": (("lid",), orbit(50, -118), Z_UP, 1.25),
+    "lid_underside": (("lid",), orbit(-50, -118), Z_UP, 1.25),
+    "bottom_shell": (("bottom_shell",), orbit(50, -118), Z_UP, 1.25),
+    "screen_retainer": (("screen_retainer",), orbit(55, -118), Z_UP, 1.25),
 }
-OVERVIEW = ("assembled", "lid_underside", "bottom_shell", "screen_retainer")
+OVERVIEW = ("assembled", "upright", "bottom_shell", "lid_underside")
 
 
 def box(x0, y0, z0, x1, y1, z1):
@@ -40,16 +50,29 @@ def source(part):
         gx0 = case.SCR_O[0] + case.S_L - case.G_OFF_R - case.G_W
         gy0 = case.SCR_O[1] + case.G_OFF_B
         return box(gx0, gy0, case.Z_SPCB_FRONT, gx0 + case.G_W, gy0 + case.G_H, case.TOP + 0.05), GLASS
-    if part == "cap":
-        (bx, by), h = case.BTN_XY, case.v(case.B["cap_size"]) / 2
-        return box(bx - h, by - h, case.TOP, bx + h, by + h, case.TOP + case.v(case.B["cap_height"])), CAP
+    if part == "cap":                                 # the round head, standing in its recess in the side wall
+        d0, d1 = case.BTN_RECESS - case.BTN_CAP_H, case.BTN_RECESS - case.BTN_BOSS
+        c = vtk.vtkCylinderSource()                   # axis along Y = through the wall in the button's frame
+        c.SetRadius(case.BTN_CAP_D / 2)
+        c.SetHeight(d1 - d0)
+        c.SetResolution(48)
+        ang, ox, oy = case.wall_frame()
+        t = vtk.vtkTransform()
+        t.PostMultiply()
+        t.Translate(0, (d0 + d1) / 2, case.BTN_Z)
+        t.RotateZ(ang)
+        t.Translate(ox, oy, 0)
+        f = vtk.vtkTransformPolyDataFilter()
+        f.SetTransform(t)
+        f.SetInputConnection(c.GetOutputPort())
+        return f, CAP
     r = vtk.vtkSTLReader()
     r.SetFileName(os.path.join(OUT, part + ".stl"))
     return r, SHELL if part == "bottom_shell" else PLASTIC
 
 
 def scene(name):
-    parts, elev, azim = VIEWS[name]
+    parts, where, up, zoom = VIEWS[name]
     ren = vtk.vtkRenderer()
     ren.SetBackground(0.94, 0.94, 0.89)
     for part in parts:
@@ -60,13 +83,12 @@ def scene(name):
         a.SetMapper(m)
         a.GetProperty().SetColor(*color)
         ren.AddActor(a)
-    e, z = math.radians(elev), math.radians(azim)
     cam = ren.GetActiveCamera()
     cam.SetFocalPoint(0, 0, 0)
-    cam.SetPosition(math.cos(e) * math.cos(z), math.cos(e) * math.sin(z), math.sin(e))
-    cam.SetViewUp(0, 0, 1)
+    cam.SetPosition(*where)
+    cam.SetViewUp(*up)
     ren.ResetCamera()
-    cam.Zoom(1.25)
+    cam.Zoom(zoom)
     return ren
 
 
