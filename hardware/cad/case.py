@@ -299,9 +299,10 @@ def edge_prism(x0, x1, pts, side):
 
 def port_cut(cx, cz, w, h, r, ch, y_out, y_in):
     """Opening through the front wall with rounded corners, flared by ch at the outer face."""
+    r = min(r, h / 2 - 0.01)                         # a stadium when r = h / 2
     cut = cq.Workplane("XY").box(w, y_in - y_out + 2, h).edges("|Y").fillet(r).translate((cx, (y_in + y_out) / 2, cz))
     if ch > 0:
-        big = cq.Sketch().rect(w + 2 * ch, h + 2 * ch).vertices().fillet(r + ch)
+        big = cq.Sketch().rect(w + 2 * ch, h + 2 * ch).vertices().fillet(r + ch - 0.01)
         small = cq.Sketch().rect(w, h).vertices().fillet(r)
         flare = cq.Workplane("XY").placeSketch(big, small.moved(cq.Location(cq.Vector(0, 0, ch + 0.01)))).loft()
         cut = cut.union(flare.rotate((0, 0, 0), (1, 0, 0), -90).translate((cx, y_out - 0.01, cz)))
@@ -420,7 +421,7 @@ def fit_checks():
     # USB-C power
     recess = -UC_OVERHANG - y0                        # socket mouth behind the wall's outer face
     side = min(UC_OPEN[0] - UC_GRIP[0], UC_OPEN[1] - UC_GRIP[1]) / 2
-    if recess + UC_GAP > 0 and side < 0.3:
+    if recess + UC_GAP > 0 and side < 0.3 - 1e-6:
         warn(f"USB-C: the socket's mouth is {recess:.2f} behind the wall's outer face, so the plug's grip "
              f"({UC_GRIP[0]} x {UC_GRIP[1]}) must pass the opening ({UC_OPEN[0]} x {UC_OPEN[1]}), and it has "
              f"{side:.2f} per side (needs 0.3). The plug would stop {max(recess + UC_GAP, 0):.1f} short of fully in.")
@@ -722,7 +723,7 @@ def coupon_button_mount():
 
 def coupon_hex():
     plate = rbox(0, 0, 0, 30, 12, SOCK_DEPTH + RETAINER_FLOOR, 1.0)
-    for i, af in enumerate((2.9, 3.0, 3.1)):
+    for i, af in enumerate((SOCK_AF - 0.1, SOCK_AF, SOCK_AF + 0.1)):
         cx = 6 + i * 9
         plate = plate.cut(hexprism(cx, 6, RETAINER_FLOOR, SOCK_DEPTH + RETAINER_FLOOR + 0.1, af))
         plate = plate.cut(cyl(cx, 6, -0.1, RETAINER_FLOOR + 0.1, POKE_D))

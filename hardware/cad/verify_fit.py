@@ -67,11 +67,11 @@ def main():
         "audio jack": stand_in(si["audio_jack"]),
         "microSD card": stand_in(si["microsd_card"]),
     }
-    # the plug's grip, and the same again with 0.6 all round (corners rounded like the opening's)
+    # the plug's grip, and the same again with 0.2 all round (corners rounded like the opening's)
     g = case.usbc_plug_box(20.0)
     plug = {
-        "USB-C plug grip": rbox(*g, 1.5),
-        "USB-C plug grip + 0.6 all round": rbox(g[0] - 0.6, g[1], g[2] - 0.6, g[3] + 0.6, g[4], g[5] + 0.6).edges("|Y").fillet(UC_R + 0.1),
+        "USB-C plug grip": rbox(*g).edges("|Y").fillet(UC_GRIP[1] / 2 - 0.01),
+        "USB-C plug grip + 0.2 all round": rbox(g[0] - 0.2, g[1], g[2] - 0.2, g[3] + 0.2, g[4], g[5] + 0.2).edges("|Y").fillet(UC_GRIP[1] / 2 + 0.18),
     }
     ox, oy = SCR_O
     gx0, gy0 = ox + S_L - G_OFF_R - G_W, oy + G_OFF_B

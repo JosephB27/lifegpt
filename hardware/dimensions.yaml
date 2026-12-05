@@ -59,13 +59,13 @@ raspberry_pi_4:
       center_z: {value: 3.2, status: datasheet, note: "socket sits on the PCB's top face: 1.5 + half of 3.26"}
       receptacle: {value: [8.94, 3.26], status: datasheet, note: "W x H of the socket's metal shell (USB Type-C spec)"}
       overhang: {value: 1.2, status: assumed, note: "how far the socket's mouth sticks out past the board edge. VERIFY: calipers, board edge to the socket's front"}
-      plug_overmold: {value: [12.35, 6.5], status: datasheet, note: "W x H of the plastic grip behind the plug's metal tip: the largest the USB Type-C spec allows. The CanaKit supply's plug is NOT MEASURED. VERIFY: calipers on its grip, both ways"}
+      plug_overmold: {value: [9.9, 4.0], status: measured, note: "W x H of the oval (stadium) grip on Joseph's cable, calipers, 2026-12-05. Was the spec worst case 12.35 x 6.5. VERIFY it is the grip behind the metal tip, not the tip itself"}
       plug_tip_length: {value: 6.65, status: datasheet, note: "metal tip, from the grip's front face"}
       mated_gap: {value: 0.5, status: assumed, note: "left between the grip and the socket's mouth when fully plugged in (spec: about 0.45)"}
-      plug_clearance: {value: 0.8, status: assumed, note: "per side, between the grip and the opening"}
-      opening: {value: [13.95, 8.1], status: derived, formula: "plug_overmold + 2 x plug_clearance", note: "the socket's mouth is 4.55 behind the wall's outer face and the tip is 6.65 long, so the plug's GRIP has to go through the wall, not only the tip. Before: 12.0 x 7.0, smaller than the grip"}
-      opening_radius: {value: 2.0, status: assumed, note: "corner radius of the opening"}
-      opening_chamfer: {value: 0.8, status: assumed, note: "lead-in around the opening on the outside"}
+      plug_clearance: {value: 0.3, status: assumed, note: "per side, between the grip and the opening: snug so the plug sits flush-looking. Was 0.8"}
+      opening: {value: [10.5, 4.6], status: derived, formula: "plug_overmold + 2 x plug_clearance", note: "the socket's mouth is 4.55 behind the wall's outer face and the tip is 6.65 long, so the plug's GRIP has to go through the wall, not only the tip. Was 13.95 x 8.1 for the spec worst-case grip"}
+      opening_radius: {value: 2.3, status: derived, note: "opening height / 2: a stadium, like the oval plug"}
+      opening_chamfer: {value: 0.4, status: assumed, note: "lead-in around the opening on the outside"}
     micro_hdmi_0:  {edge: y0, center_x: 26.0, center_z: 3.0, opening_w: 11.0, opening_h: 8.0, status: datasheet, note: "setup only; optional opening"}
     micro_hdmi_1:  {edge: y0, center_x: 39.5, center_z: 3.0, opening_w: 11.0, opening_h: 8.0, status: datasheet, note: "not used; no opening by default"}
     audio:         {edge: y0, center_x: 53.5, center_z: 4.5, opening_w: 7.0, opening_h: 7.0, status: datasheet, note: "not used; no opening by default"}
@@ -134,9 +134,9 @@ screen:
   hex_standoff:
     across_flats: {value: 2.8, status: measured, note: "regular hexagon"}
     across_corners: {value: 3.23, status: derived, formula: "across_flats / cos(30)"}
-    length: {value: 5.3, status: derived, formula: "overall_height 9.6 - board_bottom_to_glass_top 4.3", note: "PCB back face to the standoff's end. Before the sketch: assumed 8.0"}
+    length: {value: 5.7, status: measured, note: "Joseph, 2026-12-05, calipers: the hex standoff is 5.7 tall. Was 5.3, derived from overall height 9.6 - board bottom to glass top 4.3 (so one of those two was off by 0.4, VERIFY the 4.3 and 9.6 if the glass does not sit flush)"}
   hex_socket:
-    across_flats: {value: 3.0, status: derived, formula: "hex across_flats + 2*0.1", note: "push fit: the standoffs are pushed in by hand and stay by friction. Print coupon_hex (2.9 / 3.0 / 3.1) and use the one that needs a firm push"}
+    across_flats: {value: 3.3, status: derived, formula: "hex across_flats 2.8 + 0.2 push fit + 0.3 print shrink", note: "Joseph, 2026-12-05: the 3.0 socket printed at 2.7, so this printer shrinks a hex hole by ~0.3. Push fit: the standoffs are pushed in by hand and stay by friction. Print coupon_hex (3.2 / 3.3 / 3.4) and use the one that needs a firm push"}
     depth: {value: 3.0, status: assumed, note: "how far the standoff tip sits in the socket"}
     poke_hole: {value: 1.6, status: assumed, note: "hole through the socket's floor: push a paperclip through to get a standoff back out"}
     orientation: "flats parallel to the PCB edges"

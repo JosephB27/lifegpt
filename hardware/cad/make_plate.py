@@ -105,9 +105,10 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--bed", nargs=2, type=float, default=[256.0, 256.0], metavar=("X", "Y"))
     ap.add_argument("--only", choices=["case", "coupons"])
+    ap.add_argument("--parts", nargs="+", help="only these parts, e.g. --parts coupon_hex")
     ap.add_argument("--out")
     a = ap.parse_args()
-    keep = lambda n: not a.only or (n in CASE) == (a.only == "case")
+    keep = lambda n: (not a.parts or n in a.parts) and (not a.only or (n in CASE) == (a.only == "case"))
     rows = [r for r in ([n for n in row if keep(n)] for row in ROWS) if r]
     meshes = {n: load(n) for row in rows for n in row}
     place = layout(meshes, rows, a.bed)
@@ -117,7 +118,7 @@ if __name__ == "__main__":
         (x, y), (w, d, h) = place[name], verts.max(axis=0)
         print(f"  {name:20s} x {x:6.1f}..{x + w:6.1f}  y {y:6.1f}..{y + d:6.1f}  height {h:5.1f}  {vol / 1000:5.1f} cm3"
               f"  {len(tris)} faces{'  (outer face down)' if name in FACE_DOWN else ''}")
-    path = a.out or os.path.join(OUT, f"lifegpt_case_plate{'_' + a.only if a.only else ''}.3mf")
+    path = a.out or os.path.join(OUT, f"lifegpt_case_plate{'_' + '_'.join(a.parts) if a.parts else '_' + a.only if a.only else ''}.3mf")
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("[Content_Types].xml", TYPES)
         z.writestr("_rels/.rels", RELS)
