@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Field Terminal case v1, parametric CadQuery model.
+lifegpt case v1, parametric CadQuery model.
 
 Reads every dimension from ../dimensions.yaml and writes STL + STEP files to ./out/:
   bottom_shell      Pi tray, standoffs, port openings, mic grille, vents, lid-screw bosses

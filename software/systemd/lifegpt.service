@@ -1,0 +1,17 @@
+# Template. Don't copy this by hand: software/scripts/install_services.sh fills in the user, paths and model.
+[Unit]
+Description=lifegpt (button + screen + offline answers)
+After=llama-server.service sound.target
+Wants=llama-server.service
+
+[Service]
+User=@USER@
+WorkingDirectory=@REPO@/software
+# Never look for models online: the query-embedding model is read from data/embed_model only.
+Environment=HF_HUB_OFFLINE=1
+ExecStart=@REPO@/.venv/bin/python -m lifegpt --config @REPO@/software/config.yaml
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

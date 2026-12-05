@@ -21,11 +21,13 @@ WARN = (240, 176, 64)        # warnings
 _FONT_CANDIDATES = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
     "/Library/Fonts/Arial.ttf",
     "C:/Windows/Fonts/arial.ttf",
 ]
 _BOLD_CANDIDATES = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
     "/Library/Fonts/Arial Bold.ttf",
     "C:/Windows/Fonts/arialbd.ttf",
 ]
@@ -35,11 +37,14 @@ def _font(size, bold=False):
     for p in (_BOLD_CANDIDATES if bold else _FONT_CANDIDATES):
         if os.path.exists(p):
             return ImageFont.truetype(p, size)
-    return ImageFont.load_default()
+    try:
+        return ImageFont.load_default(size)     # Pillow >= 10.1 scales its built-in font
+    except TypeError:
+        return ImageFont.load_default()
 
 
 F_BODY = _font(17)
-F_SMALL = _font(14)
+F_SMALL = _font(16)
 F_TITLE = _font(19, bold=True)
 F_BIG = _font(28, bold=True)
 
@@ -50,7 +55,7 @@ def _blank():
 
 
 def _wrap(draw, text, font, width_px):
-    """Word-wrap by pixel width."""
+    """Word-wrap by pixel width. A single word wider than the line (a path, a URL) is broken mid-word."""
     out = []
     for para in text.split("\n"):
         words, line = para.split(), ""
@@ -58,12 +63,27 @@ def _wrap(draw, text, font, width_px):
             t = (line + " " + w).strip()
             if draw.textlength(t, font=font) <= width_px:
                 line = t
-            else:
-                if line:
-                    out.append(line)
-                line = w
+                continue
+            if line:
+                out.append(line)
+            while draw.textlength(w, font=font) > width_px:
+                cut = len(w) - 1
+                while cut > 1 and draw.textlength(w[:cut], font=font) > width_px:
+                    cut -= 1
+                out.append(w[:cut])
+                w = w[cut:]
+            line = w
         out.append(line)
     return out
+
+
+def _fit(draw, text, font, width_px):
+    """One line, cut with … if it is too wide."""
+    if draw.textlength(text, font=font) <= width_px:
+        return text
+    while text and draw.textlength(text + "…", font=font) > width_px:
+        text = text[:-1]
+    return text.rstrip() + "…"
 
 
 def idle(battery=None, t=0.0):
@@ -110,7 +130,7 @@ def working(stage, question="", t=0.0):
     if question:
         lines = _wrap(d, f"“{question}”", F_SMALL, W - 28)[:3]
         for i, ln in enumerate(lines):
-            d.text(((W - d.textlength(ln, font=F_SMALL)) / 2, 172 + i * 18), ln, font=F_SMALL, fill=DIM)
+            d.text(((W - d.textlength(ln, font=F_SMALL)) / 2, 172 + i * 20), ln, font=F_SMALL, fill=DIM)
     return img
 
 
@@ -126,34 +146,39 @@ def sources(items, page=0, footer="writing answer…"):
     for ln in _wrap(d, it["title"], F_TITLE, W - 28)[:2]:
         d.text((14, y), ln, font=F_TITLE, fill=FG); y += 24
     if it.get("section"):
-        d.text((14, y), it["section"][:34], font=F_SMALL, fill=DIM); y += 22
+        d.text((14, y), _fit(d, it["section"], F_SMALL, W - 28), font=F_SMALL, fill=DIM); y += 22
     for wtxt in it.get("warnings", [])[:2]:
         for ln in _wrap(d, "! " + wtxt, F_SMALL, W - 28)[:3]:
             if y > H - 46:
                 break
-            d.text((14, y), ln, font=F_SMALL, fill=WARN); y += 18
+            d.text((14, y), ln, font=F_SMALL, fill=WARN); y += 20
         y += 4
     body = it.get("text", "").replace("\n", " ")
     for ln in _wrap(d, body, F_SMALL, W - 28):
         if y > H - 46:
             break
-        d.text((14, y), ln, font=F_SMALL, fill=FG); y += 18
+        d.text((14, y), ln, font=F_SMALL, fill=FG); y += 20
     d.text((14, H - 24), footer, font=F_SMALL, fill=DIM)
     return img
 
 
-def answer(text, scroll=0, done=False):
-    """Streaming/finished answer, word-wrapped, auto-scrolls to the newest line unless scroll is set."""
+def answer_layout(text):
+    """The answer's wrapped lines and how many fit on one screen. The app uses this to page through it."""
+    return _wrap(ImageDraw.Draw(Image.new("RGB", (1, 1))), text, F_BODY, W - 24), (H - 40) // 22
+
+
+def answer(text, scroll=None, done=False):
+    """Streaming/finished answer, word-wrapped. scroll = first line shown; None follows the newest line."""
     img, d = _blank()
-    lines = _wrap(d, text, F_BODY, W - 24)
-    per_page = (H - 40) // 22
-    if scroll is None or not done:
-        start = max(0, len(lines) - per_page)
-    else:
-        start = min(scroll, max(0, len(lines) - per_page))
+    lines, per_page = answer_layout(text)
+    last = max(0, len(lines) - per_page)
+    start = last if scroll is None else min(scroll, last)
     for i, ln in enumerate(lines[start:start + per_page]):
         d.text((12, 8 + i * 22), ln, font=F_BODY, fill=FG)
-    status = "tap = sources · hold = new question" if done else "writing…"
+    if not done:
+        status = "writing…  ·  tap = sources"
+    else:
+        status = ("tap = more" if start < last else "tap = sources") + " · hold = new question"
     d.text((12, H - 24), status, font=F_SMALL, fill=DIM)
     return img, len(lines), per_page
 
@@ -162,5 +187,5 @@ def message(title, body=""):
     img, d = _blank()
     d.text((14, 70), title, font=F_BIG, fill=FG)
     for i, ln in enumerate(_wrap(d, body, F_SMALL, W - 28)[:5]):
-        d.text((14, 116 + i * 18), ln, font=F_SMALL, fill=DIM)
+        d.text((14, 116 + i * 20), ln, font=F_SMALL, fill=DIM)
     return img

@@ -5,4 +5,5 @@ pyyaml>=6
 requests>=2.31
 gpiozero>=2.0
 spidev>=3.6
-fastembed>=0.3        # query embeddings once data/embeddings.f16.npy exists (ONNX Runtime, aarch64 OK)
+fastembed>=0.9        # query embeddings once data/embeddings.f16.npy exists (ONNX Runtime, aarch64 OK)
+                      # 0.9.1 is the version checked for loading from data/embed_model with no network

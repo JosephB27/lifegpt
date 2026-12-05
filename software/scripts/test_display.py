@@ -11,8 +11,8 @@ import time
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from PIL import Image, ImageDraw
 
-from field_terminal import ui
-from field_terminal.st7789 import ST7789
+from lifegpt import ui
+from lifegpt.st7789 import ST7789
 
 lcd = ST7789()
 img = Image.new("RGB", (320, 240))

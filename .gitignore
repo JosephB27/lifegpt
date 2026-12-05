@@ -11,6 +11,7 @@ sim_frames/
 data/field_archive.db
 data/field_archive.db.gz
 data/*.npy
+data/embed_model/
 data/wea/
 data/out/
 
