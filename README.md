@@ -2,8 +2,6 @@
 
 An offline survival assistant on a Raspberry Pi 4. Hold the lever, ask out loud, and the matching passages from a survival library on the device appear on a 2" screen in a few seconds, with a short cited answer from a small local model after them. No internet, ever, at runtime.
 
-![The device](docs/images/device.jpg)
-
 ![Every screen](docs/images/ui_screens.png)
 
 The screens above are drawn by the app's own code with a real library result (`python3 software/scripts/make_ui_sheet.py`); the answer text is a sample.
