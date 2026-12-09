@@ -4,6 +4,8 @@ You're helping Joseph build **lifegpt**, an offline "doomsday" survival assistan
 
 Read this file first, then `hardware/dimensions.yaml` (every physical number) and `docs/OPEN_QUESTIONS.md` (what's still unknown).
 
+**Case work in progress (2026-12-05):** Joseph's six changes for case v1.1 are in `docs/CASE_V1_1_CHANGES.md`. He gives the details for each one in turn. Read that file before touching the case, and add his details to it as he gives them. Where it differs from the case rules below, it wins.
+
 ## Ground rules
 
 1. **`hardware/dimensions.yaml` is the single source of truth** for physical dimensions. Never hard-code a dimension in CAD or docs. Add it to the YAML with a `status` (`measured` > `datasheet` > `derived` > `assumed`) and read it from there.
@@ -24,6 +26,7 @@ docs/
   BUILD_SPEC.md               full narrative spec (why each choice), parts, data sources, risks
   MEASUREMENTS.md             Joseph's raw caliper notes, verbatim, plus interpretation
   OPEN_QUESTIONS.md           unknowns, each with what to measure / decide
+  JOURNAL.md                  the build told in order, with times, Joseph's words, milestones and setbacks: input for the video. Add a row when something works for the first time, fails, or changes the plan
   images/                     product photos, UI frames, CAD previews, Joseph's sketch photos (measure_*.jpg)
 hardware/
   dimensions.yaml             ALL physical numbers (source of truth)

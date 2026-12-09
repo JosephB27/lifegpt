@@ -3,6 +3,7 @@
     python3 make_plate.py                       # -> out/lifegpt_case_plate.3mf, for a 256 x 256 bed (Bambu Lab P1S)
     python3 make_plate.py --bed 220 220         # another printer
     python3 make_plate.py --only coupons        # or: case
+    python3 make_plate.py --parts lid coupon_usbc --out out/some_plate.3mf    # just the parts named
 
 Run case.py first: this reads its STLs. The file is plain 3MF (geometry only): the slicer supplies the printer,
 filament and process settings. Needs numpy only.
@@ -105,9 +106,13 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--bed", nargs=2, type=float, default=[256.0, 256.0], metavar=("X", "Y"))
     ap.add_argument("--only", choices=["case", "coupons"])
+    ap.add_argument("--parts", nargs="+", metavar="NAME", help="only these parts, by STL name without .stl")
     ap.add_argument("--out")
     a = ap.parse_args()
-    keep = lambda n: not a.only or (n in CASE) == (a.only == "case")
+    names = {n for row in ROWS for n in row}
+    if a.parts and set(a.parts) - names:
+        sys.exit(f"Unknown part(s): {', '.join(sorted(set(a.parts) - names))}. Known: {', '.join(sorted(names))}")
+    keep = lambda n: (not a.parts or n in a.parts) and (not a.only or (n in CASE) == (a.only == "case"))
     rows = [r for r in ([n for n in row if keep(n)] for row in ROWS) if r]
     meshes = {n: load(n) for row in rows for n in row}
     place = layout(meshes, rows, a.bed)

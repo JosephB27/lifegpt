@@ -1,8 +1,10 @@
 """
 Speech-to-text (whisper.cpp), library search (Field Archive), and the answer model (llama.cpp server).
 """
+import contextlib
 import http.client
 import json
+import os
 import re
 import socket
 import subprocess
@@ -22,17 +24,86 @@ SYSTEM_PROMPT = (
 class SpeechToText:
     def __init__(self, whisper_bin, model, prompt_words=""):
         self.bin, self.model, self.prompt = whisper_bin, model, prompt_words
+        self._proc = {}                # "final" / "live" -> the whisper process running for it
 
-    def transcribe(self, wav_path):
+    @staticmethod
+    def audio_ctx(seconds):
+        """Whisper always works on a 30 s window (1500 frames), which is most of its run time on a Pi. A question
+        is a few seconds, so give it only the audio plus 6 s of margin: 5.7 s -> 1.7 s for a 2 s clip on the Pi 4.
+        Less margin than that and tiny.en starts repeating itself (measured 2026-12-07: 256 frames on 1.75 s)."""
+        return max(384, min(1500, int(seconds * 50) + 300))
+
+    def transcribe(self, wav_path, seconds=None, live=False):
+        """seconds: the clip's length, to shorten whisper's window. live=True is a quick look at a recording that
+        is still going on: it runs beside (and is cancelled apart from) the final transcription."""
         if wav_path == "SIM":
             return input("[sim] type the question: ").strip()
         cmd = [self.bin, "-m", self.model, "-f", wav_path, "-nt", "-np", "-l", "en", "-t", "4",
                "-bs", "1", "-bo", "1"]
+        if seconds:
+            cmd += ["-ac", str(self.audio_ctx(seconds))]
         if self.prompt:
             cmd += ["--prompt", self.prompt]
-        out = subprocess.run(cmd, capture_output=True, text=True, timeout=60).stdout
+        key = "live" if live else "final"
+        self._proc[key] = proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        try:
+            out = proc.communicate(timeout=60)[0]
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.communicate()
+            raise
+        finally:
+            self._proc.pop(key, None)
         text = re.sub(r"\[.*?\]|\(.*?\)", "", out).strip()   # drop [BLANK_AUDIO], (wind) etc.
         return re.sub(r"\s+", " ", text)
+
+    def cancel(self, live=False):
+        """Stop a transcription that is running, from any thread: transcribe() then returns what it has (nothing)."""
+        proc = self._proc.get("live" if live else "final")
+        if proc:
+            with contextlib.suppress(OSError):
+                proc.kill()
+
+
+class History:
+    """Past questions with their sources and answers, newest first. Kept in one small JSON file so they
+    survive a power cut; with no file given they live in memory only."""
+
+    def __init__(self, path=None, keep=50):
+        self.path, self.keep, self.items = path, keep, []
+        if path and os.path.exists(path):
+            try:
+                with open(path) as f:
+                    self.items = [it for it in json.load(f) if isinstance(it, dict) and it.get("q")][:keep]
+            except (OSError, ValueError):
+                self.items = []            # a damaged file is not worth refusing to start for
+
+    def add(self, question, passages):
+        """Returns the new item; set its answer later with set_answer()."""
+        keys = ("label", "title", "section", "warnings", "text")
+        it = {"q": question, "passages": [{k: p.get(k) for k in keys if p.get(k)} for p in passages], "answer": ""}
+        self.items = [it] + self.items[:self.keep - 1]
+        self._save()
+        return it
+
+    def set_answer(self, item, answer):
+        item["answer"] = answer
+        if any(it is item for it in self.items):
+            self._save()
+
+    def _save(self):
+        if not self.path:
+            return
+        try:
+            os.makedirs(os.path.dirname(self.path), exist_ok=True)
+            tmp = self.path + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump(self.items, f)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, self.path)     # never a half-written file, even if the power goes now
+        except OSError:
+            pass
 
 
 def plain(md):
@@ -87,12 +158,19 @@ class AnswerModel:
         return "Sources:\n" + "\n\n".join(parts) + f"\n\nQuestion: {question}"
 
     def stream(self, question, passages):
+        return self._chat([{"role": "system", "content": SYSTEM_PROMPT},
+                           {"role": "user", "content": self.build_user_prompt(question, passages)}], self.max_tokens)
+
+    def translate(self, text, language):
+        """Stream a translation of an English phrase. Not grounded in the library: the screen must say so."""
+        return self._chat([{"role": "system", "content": f"You are a translator. Translate the user's text from English into "
+                                                         f"{language.capitalize()}. Reply with the translation only."},
+                           {"role": "user", "content": text}], 80)
+
+    def _chat(self, messages, max_tokens):
         body = {
-            "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": self.build_user_prompt(question, passages)},
-            ],
-            "max_tokens": self.max_tokens,
+            "messages": messages,
+            "max_tokens": max_tokens,
             "temperature": self.temperature,
             "stream": True,
             "cache_prompt": True,

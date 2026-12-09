@@ -1,0 +1,273 @@
+[   0.00 -    3.86] It's hard to ignore the fact that the world has felt a little bit weird lately.
+[   5.14 -    6.18] Sorry, I can redo that.
+[   8.88 -   13.72] It's hard to ignore the fact that the world has felt a little bit weird and vulnerable lately.
+[  14.70 -   20.40] Grocery stores, flights, the power or banking system, everything feels a little bit more vulnerable.
+[  20.66 -   25.80] And these are all things that we usually would never think about and never even think that they were fragile.
+[  26.88 -   29.94] There's also a lot of AI going around right now.
+[  30.64 -   33.24] And there's a lot of AI doing going around right now.
+[  33.56 -   35.24] Honestly, I don't blame the people.
+[  35.90 -   37.28] Some of this stuff is real.
+[  37.32 -   38.52] Some of the concerns are real.
+[  38.96 -   40.34] And it's also pretty scary.
+[  41.82 -   50.06] Not that the entire issues of cybersecurity is the fault of AI, but it keeps coming back oftentimes to how fast AI is moving.
+[  50.60 -   53.58] And I'm not here to talk about if that is right or if that's wrong.
+[  53.88 -   54.78] Honestly, that's not my place.
+[  55.74 -   57.14] And quite honestly, I don't really know.
+[  57.74 -   66.22] But whatever breaks next and whatever the cause of it is, whether it's a hacker, whether it's AI, whether it's some guy with a router, I want to be ready.
+[  66.84 -   72.90] And I don't want to be the idiot that's waiting in line for toilet paper and wasn't prepared.
+[  73.18 -   74.82] So I'm getting myself prepared.
+[  75.62 -   83.18] And the funny part is, the ironic part is that the solution to being prepared, or at least my solution, is with using AI.
+[  84.04 -   90.60] So kind of funny, kind of ironic that the solution to the problem that AI is giving us is AI.
+[  91.76 -   93.30] But yeah, I'll show you a little bit more.
+[  94.14 -   97.80] I feel like a lot of people think that you need a crazy, powerful machine.
+[  98.24 -  103.92] You need something that costs tens of thousands of dollars to run anything useful locally on your own hardware with AI.
+[ 104.44 -  106.12] And that's actually not the case at all.
+[ 106.94 -  108.68] It depends on what you're trying to do, obviously.
+[ 108.68 -  117.40] But if your use case is narrow, and if you're not doing anything that is really complex, like coding, a small model works equally as well.
+[ 118.06 -  119.46] And it can do some pretty powerful things.
+[ 121.40 -  122.28] Excuse me.
+[ 123.42 -  128.62] Especially if you're building a solution around that constraint, that your model will not be that intelligent.
+[ 129.16 -  133.56] You can actually build things that are pretty cool and you would not have otherwise thought were possible.
+[ 134.24 -  135.40] I'll show you what I mean in a second.
+[ 136.14 -  138.88] So for this project, I had a Raspberry Pi.
+[ 141.13 -  145.71] So for this project, I had a Raspberry Pi just sitting around in a drawer.
+[ 146.55 -  148.97] And I have a 3D printer that I bought not too long ago.
+[ 149.05 -  152.59] I've been really obsessed with building things, like physical things, with AI.
+[ 154.07 -  160.07] Or sorry, I've been obsessed with building physical things lately, physical electronics or physical things.
+[ 160.07 -  169.57] So I wanted to basically blend the two, run local AI and make a personal device out of it.
+[ 170.37 -  171.99] And so that's what this is.
+[ 176.36 -  177.96] And I wanted to build a survival buddy.
+[ 180.46 -  182.22] I wanted to build a survival buddy.
+[ 182.40 -  192.62] I felt that if the world does end, if the power does go out, if there is some sort of apocalyptic activity that happens,
+[ 192.62 -  196.22] there probably won't be access to the internet and I won't have access to AI.
+[ 196.96 -  201.98] And I won't have access to the amount of knowledge that I have been used to having access to for the past two years.
+[ 202.56 -  210.24] And so I figured the most important knowledge that I should know, things like survival tips, I should have by my side.
+[ 210.90 -  215.68] And so most people have like a book or something or a notepad or like printed sheets.
+[ 215.68 -  223.84] I have this live GPT is basically this physical device that I made looks like a piece of like consumer hardware.
+[ 224.74 -  228.66] And essentially it is a local AI.
+[ 228.82 -  231.74] There's a Raspberry Pi in here with a local model.
+[ 231.86 -  233.24] I think it's Llama one billion.
+[ 233.38 -  235.14] That's one billion parameter like open.
+[ 235.60 -  237.76] Sorry, it's Quinn open source.
+[ 239.08 -  240.34] It's an open source model.
+[ 240.58 -  241.32] One billion parameters.
+[ 241.44 -  243.36] I download it from hugging face.
+[ 244.18 -  251.94] So yeah, I wanted to turn this little thing into a survival buddy and something that still works if nothing else does.
+[ 252.70 -  254.40] So that's that's sort of what I did.
+[ 255.18 -  257.38] I had to make sure that answered three questions.
+[ 257.52 -  258.68] That was like my main heuristic.
+[ 260.20 -  266.60] And so here's the part that I think is really cool.
+[ 267.52 -  269.44] The AI model on here is like really tiny.
+[ 269.58 -  270.74] It's around a billion parameters.
+[ 271.06 -  276.98] It's way smaller than obviously anything that's behind chat GPT or anthropic models on its own.
+[ 276.98 -  279.74] This model is dumb and it's slow.
+[ 281.50 -  283.16] So you have to build around that.
+[ 283.94 -  286.66] And that's sort of what I was what I was talking about before.
+[ 287.74 -  291.32] So I never let it answer from pure memory because it will make things up.
+[ 292.48 -  293.22] And it's slow.
+[ 293.46 -  296.18] So I make sure that I give it access to information as fast as possible.
+[ 296.34 -  298.30] And so basically what is inside of this.
+[ 299.10 -  302.18] This Raspberry Pi has a 32 gigabyte SD card.
+[ 302.18 -  306.00] And that is the drive that runs the entire thing has a CPU inside of it.
+[ 306.00 -  306.94] And then a little bit of RAM.
+[ 307.08 -  308.96] I think it's like four to eight gigabytes of RAM.
+[ 309.44 -  313.10] That's big enough to run a one billion parameter model.
+[ 314.18 -  316.00] So coin one billion is perfect for this.
+[ 316.62 -  323.68] And it's also good enough storage like SSD wise or SD cardwise to hold embeddings.
+[ 323.84 -  332.20] And so what we have in here is basically I think it's 800 kilobytes of a embedded data set
+[ 332.20 -  333.58] that I grabbed from HuggingFace.
+[ 334.38 -  339.06] And that is accessible via the LLM, which is quen one billion.
+[ 339.66 -  342.52] And every time I ask a question, it triggers quen.
+[ 343.10 -  346.78] And then quen parallelly runs like a rag search,
+[ 347.52 -  350.94] finds relevant articles from our like a data set,
+[ 351.28 -  355.24] pulls them and then just does quick summary like a one sentence summary
+[ 355.24 -  356.64] and then shows me the articles.
+[ 357.08 -  358.74] That way it's not making things up.
+[ 358.74 -  361.06] It's taking it from my verified data set.
+[ 361.06 -  364.94] And then it's also only generating like a really small,
+[ 364.94 -  367.76] concise response based on the things that it read.
+[ 368.26 -  372.06] And then I can just scroll through manually and see through the different articles.
+[ 373.34 -  374.64] So basically when I hold this button,
+[ 375.08 -  378.58] a small speech model turns my voice into text.
+[ 379.80 -  383.74] So you can see it is going to show up right there.
+[ 383.86 -  386.18] A small speech model turns my voice into text.
+[ 386.84 -  388.24] And then oh, there we go.
+[ 388.24 -  390.18] Has an article about the AI movement, that's pretty funny.
+[ 391.36 -  394.42] Every one of those, there's 88,000 passages in our data set
+[ 394.42 -  397.90] of like a bunch of different survival kits or survival tips.
+[ 398.24 -  402.28] It's stored as embeddings, which are basically just like lists of numbers
+[ 402.28 -  405.50] for what the data represents, what the information represents.
+[ 405.98 -  409.06] My question that gets transcribed also gets turned into numbers too.
+[ 409.78 -  413.20] And then it looks through the three closest passages
+[ 413.20 -  414.80] in like a fraction of a second.
+[ 414.80 -  418.40] So it finds the three most relevant articles that exist in my data set
+[ 418.40 -  419.88] based on the question that I asked.
+[ 420.28 -  421.76] And then it gives that to the model.
+[ 422.24 -  424.78] The model's only job is to read those three
+[ 424.78 -  427.76] and then put them into plain words with the sources.
+[ 428.40 -  430.52] So it doesn't come up with anything new.
+[ 430.84 -  433.16] It just pulls basically what's already in the library.
+[ 433.84 -  436.14] That's reg, retrieval, augmented generation.
+[ 436.70 -  440.10] And it's honestly being one of my biggest takeaways from this class.
+[ 440.56 -  442.38] You don't need a giant model in the cloud
+[ 442.96 -  447.64] and you don't need to spend $10,000 on hardware or like a bunch of GPUs.
+[ 448.20 -  449.98] That's like one of the biggest takeaways here.
+[ 450.40 -  453.50] You can run a really small model with a very narrow job
+[ 453.50 -  456.02] and access to a lot of sources and data.
+[ 456.58 -  457.80] And it's actually really good.
+[ 458.74 -  461.00] And so I went through like several iterations of this.
+[ 461.68 -  463.68] The first version kind of looks like a bomb.
+[ 463.88 -  465.00] Let me see if I can get it for you.
+[ 483.24 -  485.68] Yeah, I went through several iterations of this.
+[ 485.68 -  488.18] And this was like the first that the AI generated.
+[ 488.18 -  489.98] I have like some other spare parts in here.
+[ 490.34 -  491.36] So just ignore the rattling.
+[ 492.40 -  495.16] And it does the job, but it kind of looks like a bomb.
+[ 495.88 -  498.96] And so I realized that we should probably make it a little bit nicer.
+[ 499.12 -  502.14] And if I wanted to take this back home to Toronto from Vancouver,
+[ 502.52 -  503.56] it can't look like that.
+[ 504.48 -  506.42] And so the measurements were spot on.
+[ 506.60 -  508.34] It was actually pretty impressive for a first iteration.
+[ 508.60 -  509.78] Like measurements were spot on.
+[ 510.80 -  513.42] Everything was fitting properly and it printed really well.
+[ 513.72 -  514.84] It just looked really bad.
+[ 515.92 -  516.82] Like literally like a bomb.
+[ 516.82 -  518.94] So I needed to give it a bit more life.
+[ 519.52 -  521.82] So then I was like drawing inspiration from like things that I love and
+[ 521.82 -  522.92] brands that I adore.
+[ 523.78 -  525.40] One of them was teenage engineering.
+[ 525.48 -  528.78] That's where I got a lot of like the design inspiration for this guy.
+[ 529.58 -  531.08] They have like really cool hardware.
+[ 531.60 -  535.52] I took inspiration from their like walkie talkie product in particular.
+[ 536.32 -  537.58] And then I went from there.
+[ 537.68 -  540.36] I told the agent let's give it up, like spice it up and give it a bit more life.
+[ 541.16 -  543.42] So yeah, this basically runs no Wi-Fi.
+[ 543.42 -  544.58] It doesn't run on the cloud.
+[ 544.58 -  548.18] It's like 50 bucks of parts and a Raspberry Pi that I had like laying
+[ 548.18 -  548.50] around.
+[ 549.18 -  550.78] And then obviously like 3D printed.
+[ 551.72 -  552.92] Right now this is like V1.
+[ 553.24 -  554.80] So it needs to be plugged in.
+[ 555.22 -  558.76] Which is obviously kind of ironic because like if for a survival device it
+[ 558.76 -  560.20] should be able to exist without power.
+[ 561.38 -  563.20] But we work with what we can.
+[ 564.20 -  569.34] V2 or like some production level version of this would get a solar panel on
+[ 569.34 -  572.60] the back and then a lithium ion battery inside and that would be able to
+[ 572.60 -  573.62] power everything.
+[ 573.62 -  576.98] And I could just have it up on my windowsill so it charges during the day
+[ 576.98 -  578.08] or in case I need it.
+[ 578.46 -  580.96] But like I said, we work with what we have.
+[ 580.96 -  582.68] A battery would have taken up a lot of space.
+[ 582.76 -  583.56] It would have been more expensive.
+[ 583.96 -  585.38] So this is what we get for now.
+[ 586.34 -  589.00] The point was just to show that something like this is actually
+[ 589.00 -  589.52] possible.
+[ 590.60 -  593.04] And everybody's worried that AI will break stuff.
+[ 593.36 -  593.92] Maybe it will.
+[ 594.36 -  598.16] But it also might be the thing that still works and saves you when
+[ 598.16 -  599.12] everything else isn't.
+[ 599.62 -  603.26] So that's basically what life GPT is right here.
+[ 604.48 -  608.72] In October, somebody hacked the fridges in about 700 grocery
+[ 608.72 -  612.58] stores in France, cranked them up to 50 degrees and all the food went
+[ 612.58 -  612.86] bad.
+[ 613.46 -  617.46] Last month a technician installed one bad router in Arkansas and then
+[ 617.46 -  620.40] every single flight in the U.S. got grounded by the FFA.
+[ 621.34 -  626.40] It was the longest ground stop of any airplanes since 9-11.
+[ 626.94 -  630.46] One official called the whole system layer on layer on layer of
+[ 630.46 -  631.64] duct tape, which is pretty ironic.
+[ 631.64 -  636.54] And then around the same time a couple of PHP bugs found with the
+[ 636.54 -  640.46] help of AI, had Wikipedia, had the BBC and a bunch of government
+[ 640.46 -  642.76] sites shut down because people were trying to patch them.
+[ 643.58 -  647.32] And then this week NSA is telling everyone to switch to post quantum
+[ 647.32 -  651.08] encryption because AI research might have found cracks in the
+[ 651.08 -  653.98] encryption model that we were using currently that basically
+[ 653.98 -  655.30] protects everything online.
+[ 656.36 -  657.42] So, yeah, it's a bit scary.
+[ 658.22 -  662.82] I started on Hugging Face and I found an open source data set called
+[ 662.82 -  663.96] World End Archive.
+[ 664.84 -  667.46] There's over a hundred thousand entries on like first aid,
+[ 667.62 -  669.50] water, fire, food, farming.
+[ 670.16 -  672.86] Half of it was in German, so I cut that half and then I chose
+[ 672.86 -  674.92] to keep all of the English survival stuff.
+[ 675.44 -  679.90] That left about 32,000 entries, which I chopped up into 88,000
+[ 679.90 -  680.74] little passages.
+[ 681.64 -  684.50] One of my big constraints was storage and the whole thing came
+[ 684.50 -  684.96] out.
+[ 686.08 -  688.78] And one of my biggest constraints was storage and the
+[ 688.78 -  690.54] whole thing came in under 300 megabytes.
+[ 690.74 -  694.20] So it easily fits on the 32 gigabyte SD card inside of the
+[ 694.20 -  694.40] pie.
+[ 695.18 -  696.24] Then the body.
+[ 696.62 -  698.60] I wanted it to work like a walkie talkie.
+[ 698.76 -  701.48] Hold the button, talk, let go, read.
+[ 702.10 -  705.48] So I got a button, a two inch screen and a USB mic.
+[ 705.62 -  709.10] It was about 50 bucks and everything connected directly to
+[ 709.10 -  709.96] our Raspberry Pi.
+[ 709.96 -  713.94] I gave it all of the numbers to an AI agent and it
+[ 713.94 -  716.06] designed the entire case for me.
+[ 716.44 -  717.26] I wrote the code too.
+[ 717.90 -  721.02] It wrote the code as well for all of the hardware and it
+[ 721.02 -  722.66] even told me which wires go where.
+[ 723.46 -  732.32] So I was really just like I was really just I was
+[ 732.32 -  734.12] really just a meat proxy for my agent.
+[ 734.26 -  737.20] I was just the physical human doing doing the physical
+[ 737.20 -  737.60] work.
+[ 738.20 -  740.90] I would like record videos and send it back to the
+[ 740.90 -  741.20] agent.
+[ 742.26 -  745.54] And so there was like I would record feedback videos
+[ 745.54 -  747.00] and then just send it back to the agent.
+[ 747.26 -  749.44] This was borderline not even my project.
+[ 752.98 -  755.32] But it was hard and it wasn't easy and it
+[ 755.32 -  756.36] definitely was not one shot.
+[ 756.96 -  759.98] We went through a lot of different layers, a lot of
+[ 759.98 -  760.76] different roadblocks.
+[ 760.90 -  763.46] It took me basically four days of just not being
+[ 763.46 -  765.70] able to think about anything else except for this
+[ 765.70 -  766.10] project.
+[ 767.14 -  769.48] The AI was hallucinating and for some reason it
+[ 769.48 -  771.46] thought it was telling me the wrong pins.
+[ 772.22 -  774.14] We weren't installing the right software.
+[ 774.30 -  777.54] It obviously took iterations to get the sizing
+[ 778.52 -  780.12] right and the design right of everything.
+[ 780.92 -  782.20] But it was worth it.
+[ 782.38 -  784.20] And then when I finally saw it like the screen
+[ 784.20 -  786.86] turned on for the first time I was like this is
+[ 786.86 -  787.14] amazing.
+[ 787.38 -  788.22] I love it.
+[ 789.92 -  791.70] So yeah it was pretty cool.
+[ 793.58 -  796.18] It was nice too because I had calipers so I
+[ 796.18 -  797.86] measured all of the pieces of hardware.
+[ 798.44 -  800.68] After that I put it together and then I had this
+[ 800.68 -  802.64] like real physical version of Life GPT.
+[ 802.86 -  805.70] I was able to hold this physical thing, click a
+[ 805.70 -  808.86] button, ask it questions and it's like existed and
+[ 808.86 -  810.40] it would respond to me which I thought was really
+[ 810.40 -  810.68] cool.
+[ 811.68 -  814.12] So I wanted to make sure that it could solve
+[ 814.12 -  815.36] three main questions.
+[ 815.92 -  819.06] And so the first one is how do I make Creek
+[ 819.06 -  820.06] water safe to drink?
+[ 820.14 -  821.00] So let's ask it that.
+[ 821.40 -  825.00] Hey Life GPT, how do I make Creek water safe
+[ 825.00 -  825.54] to drink?
+[ 832.34 -  834.78] Okay and then we have here making water safe to
+[ 834.78 -  838.24] drink and then we can just press the button to
+[ 838.24 -  838.78] scroll through.
+[ 844.40 -  848.88] Outdoor water purification, finding water,
+[ 851.43 -  854.89] avoiding snow, purifying water.
+[ 856.41 -  857.37] Here's how you do it.
+[ 858.79 -  859.91] So yeah it seems like it works.
+[ 861.15 -  865.69] The next one is I cut my leg and it won't stop
+[ 865.69 -  866.03] bleeding.
+[ 866.37 -  866.93] What should I do?
+[ 866.93 -  877.79] Here we go.
+[ 878.13 -  887.73] External bleeding, first aid, severe bleeding,
+[ 888.03 -  890.75] pressure dressing, pressure points.
+[ 892.35 -  894.63] Oh I think that was about it, tourniquets.
+[ 897.46 -  907.76] Yeah so there's that and then there we go.
+[ 907.84 -  909.30] It's two clicks to go back home actually.
+[ 910.32 -  912.98] And then the last one is it's pouring rain
+[ 912.98 -  914.18] and everything is soaked.
+[ 914.56 -  915.56] How do I start a fire?
+[ 928.69 -  929.09] Here we go.
+[ 929.59 -  933.35] Got information, shelters, cool.
