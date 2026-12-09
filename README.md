@@ -1,16 +1,25 @@
 # lifegpt
 
-An offline survival assistant on a Raspberry Pi 4. Hold the button, ask out loud, and the matching manual passages appear on a 2" screen in ~3 s, with a short cited answer from a local LLM underneath. No internet.
+An offline survival assistant on a Raspberry Pi 4. Hold the lever, ask out loud, and the matching passages from a survival library on the device appear on a 2" screen in a few seconds, with a short cited answer from a small local model after them. No internet, ever, at runtime.
 
-![UI frames](docs/images/ui_frames.png)
+![The device](docs/images/device.jpg)
+
+![Every screen](docs/images/ui_screens.png)
+
+The screens above are drawn by the app's own code with a real library result (`python3 software/scripts/make_ui_sheet.py`); the answer text is a sample.
 
 | Part | Item |
 |---|---|
-| Computer | Raspberry Pi 4 Model B 4GB (CanaKit kit; its 30 mm fan is left out of case v1) |
+| Computer | Raspberry Pi 4 Model B 4GB |
 | Screen | Waveshare 2inch LCD Module (ST7789V, 240×320 IPS, SPI) |
-| Button | DIYables Button Module (one of a 5-pack) |
+| Button | DIYables Button Module, pressed by a printed lever on the side |
 | Mic | Kinobo Mini USB Microphone |
-| Library | Field Archive: 32k entries, 88.5k passages, 35k emergency places (English fork of WorldEndArchive V2) |
+| Case | 3D printed, clicks together: no screws, inserts or glue |
+| Library | Field Archive: 32k entries, 88.5k passages, 35k emergency places (English fork of WorldEndArchive V2), 289 MB |
+| Speech to text | whisper.cpp, `tiny.en` |
+| Answer model | a ~1B model on llama.cpp (so far: Llama 3.2 1B, Q4) |
+
+Measured on the Pi 4 (7 Dec 2026): search 0.3 s a question, 344 MB. The model reads the sources for about 30 s, then writes at 2.85 tokens a second. That is why the sources come first.
 
 ## Quick start
 
@@ -20,7 +29,7 @@ pip install pillow numpy pyyaml requests fastembed
 bash data/fetch_data.sh              # library + embeddings + query model, 421 MB (needs gh, logged in)
 cd software
 python3 -m lifegpt --sim             # frames -> software/sim_frames/latest.png
-python3 -m unittest discover tests   # 63 tests, ~4 s, no hardware or library file needed
+python3 -m unittest discover tests   # 76 tests, ~5 s, no hardware or library file needed
 ```
 In the sim, Enter = press, Enter again = release (then type the question), `t` + Enter = tap. Without a `llama-server` on port 8080 you get sources only.
 
@@ -38,19 +47,23 @@ bash software/scripts/install_services.sh ~/models/<model>.gguf   # starts on bo
 
 ## Using it
 
-| Button | Does |
+| Lever | Does |
 |---|---|
-| Hold, speak, release | Asks. Sources show first, the answer takes over the screen once it starts arriving. |
-| Tap | Next page: source 1 → 2 → 3 → answer → source 1. A source or answer longer than the screen pages down first (footer says `tap = more`). |
+| Hold, speak, release | Asks. The words appear as you talk. Sources show first, the answer takes over the screen once it starts arriving. |
+| Tap | Next page: source 1 → 2 → 3 → answer → home. A source or answer longer than the screen pages down first (footer says `tap → more`). |
+| Tap while it is transcribing or searching | Cancels, back to home. |
+| 2 taps | Home, from anywhere. |
+| 3 taps | History: past questions, newest first. Tap = older, hold = open it. |
 | Hold while an answer is still being written | Drops that answer and asks the new question. |
-| Any press after 2 min idle | Wakes the screen. A tap that woke it does nothing else. |
+| "… in Spanish / French / German" | A 44-sentence phrasebook answers at once. Anything else goes to the model, with a warning on screen that it may be wrong. |
+| Any press after 2 min idle | Wakes the screen. |
 
-**Case:**
+**Case** (v1.1: slim body, side lever, three-colour lid):
 ```bash
 pip install cadquery pyyaml
-python3 hardware/cad/case.py           # STL + STEP in hardware/cad/out/
+python3 hardware/cad/case_v11.py          # STL in hardware/cad/out/
 ```
-No screws, inserts or glue: the lid clicks onto the shell, the Pi sits on pegs and the screen frame clicks into the lid. Print the coupons first (`hardware/ASSEMBLY.md`).
+Ready to print: `hardware/cad/out/print/lifegpt_case.3mf` (Bambu Studio project, three plates). What changed from v1 and why: `docs/CASE_V1_1_CHANGES.md`. The first case is still in `hardware/cad/case.py`.
 
 ## Docs
 
@@ -58,6 +71,8 @@ No screws, inserts or glue: the lid clicks onto the shell, the Pi sits on pegs a
 - `docs/BUILD_SPEC.md`: full spec and reasoning
 - `docs/MEASUREMENTS.md` / `hardware/dimensions.yaml`: every measured number
 - `docs/OPEN_QUESTIONS.md`: what's still unknown
+- `docs/JOURNAL.md`: the build told in order, four days, mistakes included
+- `video/README.md`: the video about it, edited as code
 - `hardware/WIRING.md`, `hardware/ASSEMBLY.md`, `hardware/cad/README.md`
 - `data/SOURCES.md`, `data/DATASET_CARD.md`
 
