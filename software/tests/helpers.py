@@ -45,7 +45,7 @@ def make_library(folder, meta=()):
 
 def make_config(tmp):
     return {
-        "button": {"pin": 17, "tap_seconds": 0.4},
+        "button": {"pin": 17, "tap_seconds": 0.4, "multi_tap_seconds": 0, "listening_screen_after": 0},   # 0: the tests' quick taps stay single taps
         "display": {"dc": 25, "rst": 27, "bl": 18, "spi_hz": 40000000, "rotation": 90, "fps": 12, "sleep_after_s": 120},
         "audio": {"device": "plughw:1,0", "rate": 16000},
         "stt": {"whisper_bin": "whisper-cli", "model": "tiny.bin", "prompt_words": ""},
@@ -77,8 +77,12 @@ class FakeSTT:
         self.text = "how do I purify creek water"
         self.gate = threading.Event()   # clear it to hold the pipeline in "Transcribing"
         self.gate.set()
+        self.cancels = 0
 
-    def transcribe(self, wav):
+    def cancel(self, live=False):
+        self.cancels += not live
+
+    def transcribe(self, wav, seconds=None, live=False):
         self.gate.wait(5)
         return self.text
 
@@ -88,6 +92,7 @@ class FakeLLM:
 
     def __init__(self):
         self.up, self.streams, self.closed, self.cancels = True, [], 0, 0
+        self.translations = []
         self.cancel_works = True        # False = the hang-up never reaches the stream (worst case)
 
     def available(self):
@@ -103,6 +108,10 @@ class FakeLLM:
         q = queue.Queue()
         self.streams.append(q)
         return self._tokens(q)
+
+    def translate(self, text, language):
+        self.translations.append((text, language))
+        return self.stream(text, [])
 
     def _tokens(self, q):
         try:

@@ -62,10 +62,10 @@ raspberry_pi_4:
       plug_overmold: {value: [12.35, 6.5], status: datasheet, note: "W x H of the plastic grip behind the plug's metal tip: the largest the USB Type-C spec allows. The CanaKit supply's plug is NOT MEASURED. VERIFY: calipers on its grip, both ways"}
       plug_tip_length: {value: 6.65, status: datasheet, note: "metal tip, from the grip's front face"}
       mated_gap: {value: 0.5, status: assumed, note: "left between the grip and the socket's mouth when fully plugged in (spec: about 0.45)"}
-      plug_clearance: {value: 0.8, status: assumed, note: "per side, between the grip and the opening"}
-      opening: {value: [13.95, 8.1], status: derived, formula: "plug_overmold + 2 x plug_clearance", note: "the socket's mouth is 4.55 behind the wall's outer face and the tip is 6.65 long, so the plug's GRIP has to go through the wall, not only the tip. Before: 12.0 x 7.0, smaller than the grip"}
+      plug_clearance: {value: 0.3, status: assumed, note: "per side, between the grip and the opening. 0.8 until 2026-12-05: Joseph printed coupon_usbc and the opening was visibly larger than it needs to be (IMG_2614 / IMG_2615)"}
+      opening: {value: [12.95, 7.1], status: derived, formula: "plug_overmold + 2 x plug_clearance", note: "the socket's mouth is 4.55 behind the wall's outer face and the tip is 6.65 long, so the plug's GRIP has to go through the wall, not only the tip. Before: 12.0 x 7.0, smaller than the grip"}
       opening_radius: {value: 2.0, status: assumed, note: "corner radius of the opening"}
-      opening_chamfer: {value: 0.8, status: assumed, note: "lead-in around the opening on the outside"}
+      opening_chamfer: {value: 0.4, status: assumed, note: "lead-in around the opening on the outside"}
     micro_hdmi_0:  {edge: y0, center_x: 26.0, center_z: 3.0, opening_w: 11.0, opening_h: 8.0, status: datasheet, note: "setup only; optional opening"}
     micro_hdmi_1:  {edge: y0, center_x: 39.5, center_z: 3.0, opening_w: 11.0, opening_h: 8.0, status: datasheet, note: "not used; no opening by default"}
     audio:         {edge: y0, center_x: 53.5, center_z: 4.5, opening_w: 7.0, opening_h: 7.0, status: datasheet, note: "not used; no opening by default"}
@@ -129,14 +129,15 @@ screen:
     note: "PCB-local coords from the lower-left corner (landscape, pin strip on the left), 2.5 in from each edge. VERIFY: measure centre-to-centre spacing both ways + one hole to the edge."
   screw_thread_d: {value: 2.0, status: assumed, note: "VERIFY thread OD (M2 vs M2.5)"}
   back_components_height: {value: 5.3, status: assumed, note: "PCB back face to the tallest part (PH2.0 socket). In the side photo it ends about level with the standoffs. VERIFY"}
-  back_socket_box: {value: [0.5, 9.0, 5.5, 26.6], status: assumed, note: "PH2.0 socket on the back, [x0, y0, x1, y1] from the PCB's lower-left corner seen from the front. Scaled off the side photo; stand-in for verify_fit.py"}
-  connector_side: {value: left, status: measured, note: "PH2.0 socket is at the pin-label / circuit-strip end (side photo)"}
+  back_socket_box: {value: [45.9, 9.0, 57.3, 26.6], status: assumed, note: "PH2.0 socket on the back, [x0, y0, x1, y1] from the PCB's lower-left corner seen from the front (pad row on the left). Scaled off IMG_2602: mouth about 1 in from the board's end, solder leads end about 12.4 in. The v1 model had it at the other end"}
+  cable_exit: {value: 3.5, status: assumed, note: "past the board's end: what is left of the plug's housing plus the wires' bend. Scaled off IMG_2602. VERIFY with the cable plugged in"}
+  connector_side: {value: right, status: measured, note: "PH2.0 socket is at the 4.8 margin end, opposite the row of eight pads (photos of the v1 print, IMG_2602 / IMG_2607, 2026-12-05). Before: 'left', which put the v1 holder's cable opening at the wrong end"}
   hex_standoff:
     across_flats: {value: 2.8, status: measured, note: "regular hexagon"}
     across_corners: {value: 3.23, status: derived, formula: "across_flats / cos(30)"}
     length: {value: 5.3, status: derived, formula: "overall_height 9.6 - board_bottom_to_glass_top 4.3", note: "PCB back face to the standoff's end. Before the sketch: assumed 8.0"}
   hex_socket:
-    across_flats: {value: 3.0, status: derived, formula: "hex across_flats + 2*0.1", note: "push fit: the standoffs are pushed in by hand and stay by friction. Print coupon_hex (2.9 / 3.0 / 3.1) and use the one that needs a firm push"}
+    across_flats: {value: 3.0, status: derived, formula: "hex across_flats + 2*0.1", note: "v1 ONLY. Printed too tight: Joseph could not get the standoffs in (2026-12-05). v1.1 uses case_v1_1.holder.socket"}
     depth: {value: 3.0, status: assumed, note: "how far the standoff tip sits in the socket"}
     poke_hole: {value: 1.6, status: assumed, note: "hole through the socket's floor: push a paperclip through to get a standoff back out"}
     orientation: "flats parallel to the PCB edges"
@@ -245,3 +246,120 @@ case_v1:                     # desk/USB-C powered. Battery HAT version = v2 (lat
   mic_grille: {wall: front (y min), x_range: [92, 104], z_range: [3, 13], status: assumed}
   ssd_cable_slot: {wall: right end, center_y: 27.0, w: 12.0, h: 8.0, center_z: 9.0, status: assumed}
   exhaust_vents: {walls: [back], note: "slots on the GPIO side, away from the mic"}
+
+# ------------------------------------------------------------------
+case_v1_1:                   # Joseph's six changes of 2026-12-05: docs/CASE_V1_1_CHANGES.md. Built by cad/case_v11.py, stage by stage
+  lever_side: {value: left, status: measured, note: "which long edge the talk lever is on, looking at the screen with the device upright. Joseph's video of 2026-12-07 (IMG_2658): 'put it on this side so you can click it like that', answered 'Left edge'. Was right. left = the GPIO side (y max). Everything in the top bay is mirrored with it: lever, switch, cradle, holder, hooks; the screen is turned half a turn, so display.rotation in software/config.yaml changes by 180"}
+  wall: {value: 2.0, status: assumed, note: "5 perimeters at 0.4. v1: 2.4"}
+  floor: {value: 1.6, status: assumed, note: "v1: 2.0"}
+  top_skin: {value: 1.6, status: assumed, note: "v1: 2.0"}
+  pi_standoff_height: {value: 2.2, status: assumed, note: "floor top to PCB bottom. v1: 3.0 ('the pi is raised'). The through-hole solder pins under the board stand about 1.5-2 and the microSD card hangs 1.5 below it. VERIFY: longest solder pin under the board"}
+  gpio_plug:                 # what sets the thickness: the jumper plugs standing on the GPIO header, not the USB jacks (17.5)
+    header_base: {value: 2.54, status: datasheet, note: "plastic base of the 40-pin header, above the PCB's top face; a Dupont housing sits on it"}
+    housing_length: {value: 14.0, status: datasheet, note: "standard 1-pin Dupont housing"}
+    wire_bend: {value: 4.0, status: assumed, note: "room above the housings for the wires to turn sideways under the lid. Was 2.5: on the first full print the lid rocked on the wires and would not sit flat (IMG_2658). Joseph accepted 1.5 more thickness, 2026-12-07"}
+  top_z: {value: 23.7, status: derived, formula: "pcb 1.5 + header_base 2.54 + housing_length 14.0 + wire_bend 4.0 + top_skin 1.6, rounded up", note: "Pi PCB bottom to the lid's outer face. v1: 33.0; first v1.1 print: 22.2"}
+  split_z: {value: 10.0, status: assumed, note: "where the lid meets the shell. Above the USB-C opening (top at 7.25) + 2.5"}
+  corner:                    # 'curve the corners a bit (like teenage engineering)', eased the Apple way
+    extent: {value: 5.0, status: assumed, note: "how far from the corner the curve starts, along each side"}
+    exponent: {value: 3.0, status: assumed, note: "superellipse exponent: 2 = a plain arc of radius `extent`, higher = tighter corner that eases into the straight. Reads like a ~3 mm radius"}
+    inner_radius: {value: 2.5, status: assumed, note: "plain fillet inside"}
+  back_chamfer: {value: 2.0, status: assumed, note: "45 degree chamfer round the back (floor) edge, so the side band looks thinner than the body. It stops just under the USB-C opening's flare. The cavity's floor edge is chamfered to match, which keeps 2.0 of plastic there"}
+  cavity_chamfer: {value: 1.2, status: assumed}
+  face_chamfer: {value: 0.5, status: assumed, note: "round the front face. The lid prints face-down: this also hides the first layer's flare"}
+  bay_gap: {value: 0.6, status: assumed, note: "between the Pi's jacks (x = 88) and the screen PCB's edge"}
+  screen:                    # turned 90 degrees, across the top of the device (Joseph's answer in the earlier chat), in the bay past the jacks
+    orientation: "PCB length (58.3) across the device, PCB width (35.6) along it. Cable socket end toward the right side (y min), pad-row end toward the GPIO side: this way round the board and its standoffs stand 4.5 clear of the right wall, where the lever comes in. Board-local (bx, by) -> x = board x-min + by, y = board y-max - bx"
+    lip: {value: 0.6, status: assumed, note: "lid skin left in front of the glass: the glass sits this far behind the face ('almost flush') and the lip hides everything but the picture. 3 layers"}
+    window_margin: {value: 0.3, status: assumed, note: "window = lit area + this per side"}
+    active_center_in_glass: {value: [22.0, 17.6], status: assumed, note: "centre of the lit area from the glass's lower-left corner (landscape, pin strip on the left): assumed centred in the 44.0 x 35.2 glass. In IMG_2605 the dark band is about even all round. VERIFY: with the screen lit, measure the dark band on each side"}
+    glass_clearance: {value: 0.25, status: assumed, note: "per side, glass in its pocket"}
+    end_margin: {value: 1.8, status: assumed, note: "screen PCB edge to the inside of the end wall: rim + play"}
+  mic_port: "lower USB 3 port (blue, y = 27), not the lower USB 2 port as in v1: the switch and the handle need the corner by the USB 2 stack. The mic works the same in either"
+  mic_body: {value: [20.0, 20.0, 5.0], status: datasheet, note: "Kinobo listings: 20 x 5 x 20. Taken as 20 past the port's face, 20 wide, 5 thick, lying flat. VERIFY with calipers"}
+  handle:                    # changes 1 and 5: orange push-to-talk lever on the right side, its own printed part. Second version (Joseph, 2026-12-05): much bigger, nearly the full thickness of the body, and it comes out of the inside through a slot like the MIC FX lever. Frame: u along the wall from the pivot (toward the top end), d in from the wall's outer face
+    pivot_x: {value: 62.0, status: assumed, note: "bottom end of the lever, beside the Pi between its audio jack and USB jacks. The lever turns on a stub post in the shell and a pin in the lid; both go into holes in the lever's ends, in line with the wall"}
+    pivot_d: {value: 2.5, status: assumed}
+    post_diameter: {value: 3.0, status: assumed}
+    bore: {value: 3.4, status: assumed}
+    post_top_z: {value: 3.0, status: assumed, note: "shell stub: 3.8 inside the lever"}
+    pin_bottom_z: {value: 19.9, status: assumed, note: "lid pin: 1.8 inside the lever. Longer and it would catch the lever as the lid swings shut"}
+    boss_diameter: {value: 5.0, status: assumed, note: "lever round the bore. It ends 0.35 from the Pi board's edge"}
+    z: {value: [-0.8, 21.7], status: assumed, note: "lever bottom and top: 22.5 of the body's 27.5. Above it only the lid's skin is left, below it a 1.1 lip over the floor"}
+    slot_clearance: {value: [0.4, 0.3], status: assumed, note: "lever in its slot through the wall: at each end, and above / below"}
+    lever_u: {value: [-3.5, 59.0], status: assumed, note: "62.5 long: about half the body's length, as on the MIC FX"}
+    peak_u: {value: 55.5, status: assumed, note: "where it stands out furthest; from there the top edge runs back to the wall at about 20 degrees, as on the MIC FX"}
+    proud: {value: [0.2, 11.0], status: assumed, note: "how far the outer face stands off the wall at the pivot and at the peak, at rest"}
+    lip: {value: 0.8, status: assumed, note: "the lever's back face sits this far inside the wall's inner face, so the slot always looks filled"}
+    inner_top_z: {value: 9.0, status: assumed, note: "top of the nose beam, the return leaf and the rest flange: under the screen holder"}
+    stem_u: {value: 55.4, status: assumed, note: "the switch stem, from the pivot: under the fat end, where the finger presses. Close to 1 : 1, so the click is felt undiluted"}
+    stem_tip_d: {value: 8.5, status: assumed, note: "top of the switch stem, in from the wall's outer face. Sets where the switch board stands"}
+    stem_z: {value: 4.0, status: assumed, note: "stem centre. Board z = -2..10: bottom on the floor, top at the split"}
+    nose: {value: [3.0, 6.5], status: assumed, note: "the nose that presses the stem: width along the wall, top z"}
+    nose_gap: {value: 0.8, status: assumed, note: "nose to stem at rest: free travel against the return leaf before the switch is touched"}
+    stroke: {value: 2.0, status: assumed, note: "nose travel from rest to the hard stop (the lever's back meets a rib in the shell). Must exceed nose_gap + the switch's travel (up to 0.5) + the nose beam's give at the click (0.3)"}
+    stop_flange: {value: [2.2, 1.2], status: assumed, note: "tab on the lever's top end, inside the wall past the end of the slot (length, thickness): the rest stop"}
+    stop_rib: {value: [57.8, 1.2, 4.6], status: assumed, note: "the hard stop in the shell: where along the lever, width, depth"}
+    nose_beam: {value: [17.0, 2.1, 1.2], status: assumed, note: "the nose stands on a beam behind the lever's back (length, thickness, gap to the lever). It gives when the switch has bottomed, so a hard squeeze ends on the stop rib and not on the switch"}
+    leaf: {value: [30.0, 20.3, 0.8, 1.0], status: assumed, note: "return spring behind the nose beam (root at u, length, thickness, how far it is bent when in place). Its tip rests on the front of the switch cradle and pushes the lever out"}
+    switch:                  # reference values for 12 x 12 tactile switches (Omron B3F-4000 series). The DIYables switch's own figures are unknown
+      pretravel: {value: [0.2, 0.3, 0.5], status: datasheet, note: "min, typical, max travel to the click"}
+      force: {value: [1.3, 2.6], status: datasheet, note: "N at the click, lightest and stiffest variant"}
+    petg_modulus: {value: 2000, status: assumed, note: "MPa, for the spring sums"}
+    cradle:                  # holds the switch module: two columns beside the switch body with ledges in front of it, a post behind the board. They stand clear of the wall: the lever's back parts move there
+      rib: {value: 1.6, status: assumed}
+      ledge: {value: 1.5, status: assumed, note: "how far each ledge covers the front of the switch body. The 7 mm collar passes between them"}
+      front_gap: {value: 0.3, status: assumed, note: "columns start this far behind the stem's tip"}
+      rib_reach: {value: 2.0, status: assumed, note: "ribs along the switch body's sides; they stop before its legs"}
+      post: {value: [6.0, 2.0, 4.0], status: assumed, note: "behind the board: width, thickness, buttress depth at the floor"}
+  front:                     # change 2: the front plate in the MIC FX's manner. Lengths scaled from the MIC FX picture by 66.7 / 56 (body widths)
+    pitch: {value: 4.75, status: derived, formula: "outer width 66.7 / 14 columns", note: "one grid for everything on the face and the back. MIC FX: 4.0 on a 56 body"}
+    hole: {value: 3.3, status: assumed, note: "round holes and dimples. v1: 2.8 ('bigger circles'). MIC FX: about 2.7 on its 4.0 grid, the same share of the pitch"}
+    plate: {value: 0.4, status: assumed, note: "the 'very thin plate' left under the centre holes: 2 layers, so nothing inside shows. The holes are 1.2 deep"}
+    dimple_depth: {value: 0.4, status: assumed, note: "the ring of shallow dimples round the holes, the seams, the corner circles, the label"}
+    rows: {value: 11, status: assumed, note: "grille block, counted along the device; 14 columns across. The outer ring is dimples, the 9 x 12 inside are holes"}
+    top_block: {value: 41.5, status: assumed, note: "screen block, from the top end to the first seam (3 below the glass)"}
+    seam: {value: 0.5, status: assumed, note: "width of the two hairline grooves that split the face into screen, grille and label blocks"}
+    corner_circle: {value: [5.0, 4.75], status: assumed, note: "four on the label block: diameter, centre in from the block's edges. MIC FX: 4.3 at 4"}
+    label: {value: ["life", 9.0, "gpt", 4.5], status: assumed, note: "debossed, lower case: word, letter height, small raised suffix, its height. Joseph can change the words"}
+    inlay: {value: 0.8, status: assumed, note: "Joseph, IMG_2658: black grille block, white logo, white corner dots, grey above and below. He has an AMS, so they are printed into the lid's face in the same print: the grille block's skin is its own body (black, full skin depth), the logo and the four dots are bodies this deep (white, 4 layers so the grey does not show through). Flush: the label and dots are no longer sunk"}
+    grille_back: {value: [0.6, 0.0, 56.0, 2.2, 1.6], status: assumed, note: "the grille's centre holes are now open and a separate thin sheet behind them is their floor (sheet thickness, y from, y to, peg diameter, peg height). It prints flat, so the floors are smooth: on the first print they were loose bridge lines (IMG_2656). Five pegs on the lid go through tight holes in it"}
+    mic_pinhole: {value: 1.5, status: assumed, note: "one small hole through the plate of the hole nearest the mic, so recording does not depend on the plate. Joseph has not said no to it. 0 = leave it out"}
+    back_vents: {value: [3.0, [6.0, 20.0], [64.0, 82.0]], status: assumed, note: "round through-holes in the back on the same grid: diameter, and the two bands along the device (below and above the processor). Upright, air comes in low and leaves high. The front has no open holes any more"}
+  holder:                    # change 4: the screen's holder (v1: screen_retainer), rebuilt for the screen turned across the top
+    floor: {value: 1.6, status: assumed, note: "under the sockets"}
+    arm: {value: 6.0, status: assumed, note: "width of its two arms (under the screen's long edges) and of the bar that joins them at the pad-row end. The cable end is open between the arms"}
+    socket: {value: [3.6, 3.0, 0.4, 0.6], status: measured, note: "hex socket: across flats, depth, and three crush ribs on alternate flats (height, width). 3.6 is what fitted on Joseph's coupon_hex (socket 3 of 3.2 / 3.4 / 3.6), 2026-12-05. v1's 3.0 printed too tight. The ribs leave 2.8 between them and are squashed by the standoff: a push fit whatever the printer does to the hole"}
+    lead_in: {value: [0.6, 0.5], status: assumed, note: "wider mouth on each socket: extra across flats, depth"}
+    poke_hole: {value: 1.6, status: assumed, note: "through the floor, to push a standoff back out"}
+    tabs: {value: [[2.0, 19.0], [42.0, 52.0]], status: assumed, note: "two rigid tabs on the top-end arm (from, to across the device). They hook into a groove in the lid's end wall. 2026-12-07: the first now runs to the cable-end corner (was 9..19), where the wires push"}
+    tab: {value: [0.9, 2.0, 0.15], status: assumed, note: "how far into the wall, thickness, clearance under it in the groove. 2026-12-07: the tabs are flush with the holder's screen-side face (were in the middle of its thickness, which printed as blobs over support), and the holder prints that face down"}
+    hook: {value: [1.2, 0.9, 0.15], status: assumed, note: "springy hooks hanging from the lid's skin: thickness, how far each reaches under the holder, gap to the holder. 10.4 long: 1.05 of flex is 1.8 % strain, once per assembly"}
+    hooks:                   # 2026-12-07, Joseph: 'it pops out from the top screen very easily'. Was one hook 4.0 wide at the pad end
+      pad_end: {value: [54.4, 59.2, 2.0], status: assumed, note: "under the lower arm's outer edge, beside the Ethernet jack: from y, to y, height of its lead-in slope"}
+      cable_end: {value: [88.9, 94.4, 2.0], status: assumed, note: "new: under the free end of the lower arm, at the cable end: from x, to x, lead-in height. Short lead-in: the lever's leaf root is 0.15 under it"}
+    wire_posts: {value: [[22.0, 12.0], [22.0, 40.0]], status: assumed, note: "2026-12-07, Joseph: the cords 'need to be coiled somewhere'. Two posts hanging from the lid's skin over the Pi's processor, 31.5 apart: wind the spare length of the screen's and the button's wires round them (one turn takes about 85 mm). The second stands on a web between four grille holes"}
+    wire_post: {value: [3.4, 7.0, 12.4], status: assumed, note: "stem diameter, cap diameter, z of the cap's end (the Pi's heatsinks end near z 10: VERIFY). The cap flares at 45 degrees, so it prints without support on the face-down lid"}
+    supports: {value: [[91.6, 44.0], [121.2, 46.0]], status: assumed, note: "posts from the shell's floor up to the holder (x, y); the top-end switch column is the third. With the case closed they take a push on the glass"}
+    support_gap: {value: 0.4, status: assumed, note: "was 0.15: with any print error the shell's posts held the lid open"}
+    foot_gap: {value: 0.3, status: assumed, note: "between the holder's foot and the top edge of the switch board: this is what keeps the switch module down"}
+    lever_relief: {value: [28.0, 12.1, 1.0], status: assumed, note: "the lever's back is cut away beside the screen (from u, from z, to this d): the screen's cable leaves toward the lever and needs the room"}
+  closure:                   # how the lid goes on. No screws. v1's four tongues on the two end walls do not fit any more: the screen and its holder fill the top end, and the lever's slot takes the right wall
+    how: "hook and click: two rigid fingers at the lid's top end hook under catches in the shell's top end wall (lid held tilted about 12 degrees), then the lid swings down and three springy tongues click, two at the SD-card end and one on the GPIO side. Open with a coin in the slot at the SD-card end"
+    split_lip: {value: 2.6, status: assumed, note: "height of shell wall above each catch"}
+    engagement: {value: 0.7, status: assumed, note: "how far a bump reaches under its catch. The 2.0 wall keeps 1.1 behind each pocket. v1: 0.9 in a 2.4 wall"}
+    catch_angle: {value: 45, status: assumed, note: "from vertical: prints without support on both parts, and the lid comes off by hand"}
+    lead_in_angle: {value: 30, status: assumed}
+    bump_flat: {value: 0.4, status: assumed}
+    tongue: {value: [10.0, 1.4, 0.5], status: assumed, note: "springy tongues hanging from the lid's skin: width, thickness, gap to the wall. 12.7 long to the bump: 0.7 of flex is under 1 % strain"}
+    tongues: {value: [[sd, 9.0], [sd, 47.0], [gpio, 40.0], [right, 64.0]], status: assumed, note: "wall and centre along it (y on the SD-card end wall, x on the GPIO-side wall)"}
+    finger: {value: [7.0, 1.3, 0.3], status: assumed, note: "rigid hook fingers under the lid's top end wall: width, thickness, gap to the wall"}
+    fingers: {value: [25.0, 36.0], status: assumed, note: "centres across the device, between the holder's two tabs"}
+    lip: {value: [1.2, 1.5], status: assumed, note: "alignment lip under the lid's wall, dropping into the shell: thickness, depth. On the GPIO side (to the screen), the right side (to the lever) and the SD-card end (between the tongues)"}
+    pry_notch: {value: [28.0, 14.0, 1.6, 1.4], status: assumed, note: "coin slot in the lid's lower edge at the SD-card end: centre across, width, height, depth"}
+    pi_tube: {value: [3.0, 5.6, 0.6], status: assumed, note: "four tubes from the lid's skin down over the Pi's four pegs (bore, outside, gap to the board): with the lid on, the board cannot lift. v1's wall fins would stand in the lever's way"}
+    pi_peg_height: {value: 3.5, status: assumed, note: "how far the shell's four pegs stand above the Pi's board, inside the lid's tubes. v1: 1.2. Joseph on coupon_clip, 2026-12-05: 'the little circular peg doesnt go into the hole too much, we could make that longer and more secure'. The pegs now also line the lid up on the shell"}
+    pi_tubes: {value: sd_end, status: assumed, note: "2026-12-07: tubes only over the two pegs at the SD-card end. The two at the jack end stood in the grille block, which is now open holes over a backing sheet; the jack rib holds that end of the board down instead"}
+    jack_rib: {value: [86.9, 88.1, 4.0, 32.0, 0.4], status: assumed, note: "a rib under the lid's skin over the front of the two USB stacks (x from, x to, y from, y to, gap above the stacks): the Pi's jack end cannot lift"}
+    wire_fence: {value: [66.0, 88.0, 4.25, 1.0, 11.5], status: assumed, note: "Joseph, IMG_2658: 'the wires come running down, they need their own way to be secure'. A thin wall under the lid between the wires and the lever's back (x from, x to, how far in from the wall's outer face, thickness, bottom z). The lever's back reaches 3.75 in at its stop there"}
+    coupon_feedback: "Joseph, 2026-12-05, after printing the coupon plate: hex block 3; lever perfect in all aspects; screen block perfect; lid clip good apart from the short peg; screen holder moves around too much in the lid, tabs and hook not snug: make tighter; USB-C hole can be smaller"

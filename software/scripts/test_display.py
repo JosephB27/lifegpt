@@ -3,7 +3,7 @@
 Run from the repo root:  .venv/bin/python software/scripts/test_display.py
 If the screen stays white: check DC/RST/CS wires and that SPI is enabled (ls /dev/spidev0.0).
 If colours are inverted: remove the 0x21 (INVON) line in st7789.py.
-If the image is upside down: set display.rotation to 270 in config.yaml."""
+If the image is upside down: switch display.rotation between 270 and 90 in config.yaml (270 = the round-4 case, lever on the left)."""
 import os
 import sys
 import time

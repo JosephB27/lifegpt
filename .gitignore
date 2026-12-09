@@ -18,3 +18,9 @@ data/wea/
 data/out/
 
 .DS_Store
+
+# video: raw footage is large and stays out of git
+video/footage/
+
+# video: renders and the work folder
+video/out/

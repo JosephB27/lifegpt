@@ -107,6 +107,15 @@ class Recorder:
             if a.size:
                 levels.append(min(1.0, float(np.sqrt((a ** 2).mean()) / 6000)))
 
+    def snapshot(self, path="/tmp/lifegpt_partial.wav"):
+        """What has been recorded so far, as a WAV, while the recording carries on. Returns (path, seconds)."""
+        pcm = b"".join(list(self._chunks))
+        pcm = pcm[:len(pcm) // 2 * 2]
+        with wave.open(path, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(self.rate)
+            w.writeframes(pcm)
+        return path, len(pcm) / 2 / self.rate
+
     def stop(self, keep=True):
         """Stop recording. Returns the WAV path (keep=True) and the duration in seconds."""
         proc, self.proc = self.proc, None
